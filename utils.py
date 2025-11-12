@@ -1,5 +1,5 @@
 import torch
-from toolz import *
+#from toolz import *
 from torch.optim import SGD, Adadelta, Adagrad, Adam, RMSprop
 
 def GET_OPTIMIZER(params, opt_name, learning_rate, weight_decay):
