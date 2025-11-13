@@ -6,6 +6,7 @@ ckpt/
 *.ods
 *.log
 
+data/datasets/
 # Python-Caches
 __pycache__/
 *.py[cod]
