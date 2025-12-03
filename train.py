@@ -27,7 +27,7 @@ from model.NonLocal import NonLocal
 from model.TRANS import TRANS 
 
 from utils import GET_OPTIMIZER
-from torchmetrics.functional import dice_score 
+#from torchmetrics.functional import dice_score #unused import
 
 from visualisation.Visualization import visualisation
 
@@ -52,7 +52,7 @@ def parse():
     # hyprer parameter
     parser.add_argument("--inputSize", type=int, default=256)    
     parser.add_argument("--batchN", type=int, default=8)
-    parser.add_argument("--epochN", type=int, default=350)
+    parser.add_argument("--epochN", type=int, default=2) #default von 350 auf 2 geaendert
     parser.add_argument("--optimizer", type=str, default="Adam")
     parser.add_argument("--lr", type=float, default= 3e-4)
     parser.add_argument("--weight_decay", type=float, default= 0)
@@ -69,12 +69,12 @@ def parse():
     config = first(parser.parse_known_args())
     
     # pick a gpu that has the largest space
-    os.environ["CUDA_DEVICE_ORDER"]    = "PCI_BUS_ID"
-    os.environ['CUDA_LAUNCH_BLOCKING'] = "3"
-    os.environ["CUDA_VISIBLE_DEVICES"] = str(config.gpuN)
+    #os.environ["CUDA_DEVICE_ORDER"]    = "PCI_BUS_ID"
+    #os.environ['CUDA_LAUNCH_BLOCKING'] = "3"
+    #os.environ["CUDA_VISIBLE_DEVICES"] = str(config.gpuN)
     
-    if "FFT" not in config.model:
-        config.epochN = 200
+    #if "FFT" not in config.model:
+    #    config.epochN = 200
     
     if config.model == "FFTNet":
         
@@ -142,7 +142,7 @@ def saveResults(cases, net, savePath, vis):
         savePathCase = os.path.join(savePath, case)
         os.makedirs(savePathCase, exist_ok=True)
         for i, (x, y, fNames) in enumerate(cases[case]):
-            _, logit = validStep(x.type(torch.float32).cuda(), y.type(torch.float32).cuda(), net)
+            _, logit = validStep(x.type(torch.float32).cpu(), y.type(torch.float32).cpu(), net)
             for img, conFFT, predFFT, fName in zip(x, y, logit, fNames):
                 # inside vis we used torch.tensor -> numpy.arry, so make sure tensors are NOT on GPU
                 img, conFFT, predFFT = img.detach().cpu(), conFFT.detach().cpu(), predFFT.detach().cpu()
@@ -169,8 +169,8 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
         net.train()
         for (x, y, _) in tqdm(trainDataLoader):
             
-            loss, logit = trainStep(x.type(torch.float32).cuda(),
-                                    y.type(torch.float32).cuda(),
+            loss, logit = trainStep(x.type(torch.float32).cpu(),
+                                    y.type(torch.float32).cpu(),
                                     net,
                                     optimizer)
             
@@ -190,8 +190,8 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
         net.eval()        
         for (x, y, fName) in validDataLoader:
             
-            loss, logit = validStep(x.type(torch.float32).cuda(),
-                                    y.type(torch.float32).cuda(),
+            loss, logit = validStep(x.type(torch.float32).cpu(),
+                                    y.type(torch.float32).cpu(),
                                     net)
             
             logit  = logit.detach().cpu().squeeze()
@@ -266,6 +266,6 @@ if __name__ == "__main__" :
     # train & valid
     ###################################################
     train(trainDataLoader, validDataLoader,
-          net.cuda(),
+          net.cpu(),
           optimizer, 
           config)
