@@ -1,0 +1,13 @@
+numpy
+scipy
+matplotlib
+tqdm
+toolz
+easydict
+opencv-python-headless
+Pillow
+scikit-image
+
+# PyTorch (GPU/CPU) – wird NICHT hier installiert!
+# Auf HPC separat installieren:
+# pip install --user torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
