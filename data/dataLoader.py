@@ -125,11 +125,23 @@ def parseISIC(dataPath, mode, fold):
 
         datapoints = list(zip(imagePaths, maskPaths))
 
+        #Beginn Simons Code
         partitions = list(partition_all(len(datapoints)//5, datapoints))
 
-        partitions[4] = partitions[4] + partitions[5]
+        n_parts = len(partitions)
+        print(f"[parseISIC] len(datapoints)={len(datapoints)}, #partitions={n_parts}")
 
-        del partitions[5]
+        if n_parts == 6:
+            # ursprüngliches Verhalten beibehalten: 6 → 5 Folds machen
+            partitions[4] = partitions[4] + partitions[5]
+            del partitions[5]
+        elif n_parts == 5:
+            # schon 5 Folds, nichts zu tun
+            pass
+        else:
+            # alles andere ist verdächtig → klarer Fehler statt IndexError
+            raise ValueError(f"parseISIC: Erwartet 5 oder 6 Partitionen, aber {n_parts} bekommen.")
+        #Ende Simons Code
 
         if mode == "train" :
             return reduce(add, partitions[:fold] + partitions[fold+1:])
