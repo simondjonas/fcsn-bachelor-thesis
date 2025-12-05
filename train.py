@@ -144,8 +144,8 @@ def saveResults(cases, net, savePath, vis):
         savePathCase = os.path.join(savePath, case)
         os.makedirs(savePathCase, exist_ok=True)
         for i, (x, y, fNames) in enumerate(cases[case]):
-		x = x.to(device, dtype=torch.float32)
-            	y = y.to(device, dtype=torch.float32)
+            x = x.to(device, dtype=torch.float32)
+            y = y.to(device, dtype=torch.float32)
             _, logit = validStep(x, y, net)
             for img, conFFT, predFFT, fName in zip(x, y, logit, fNames):
                 # inside vis we used torch.tensor -> numpy.arry, so make sure tensors are NOT on GPU
@@ -172,9 +172,8 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
         lossTrain = 0
         net.train()
         for (x, y, _) in tqdm(trainDataLoader):
-            
-	    x = x.to(device, dtype=torch.float32)
-	    y = y.to(device, dtype=torch.float32)
+            x = x.to(device, dtype=torch.float32)
+            y = y.to(device, dtype=torch.float32)
 
             loss, logit = trainStep(x,
                                     y,
@@ -196,9 +195,8 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
         #HausdorffValid = 0
         net.eval()        
         for (x, y, fName) in validDataLoader:
-            
-	    x = x.to(device, dtype=torch.float32)
-	    y = y.to(device, dtype=torch.float32)
+            x = x.to(device, dtype=torch.float32)
+            y = y.to(device, dtype=torch.float32)
 
             loss, logit = validStep(x,
                                     y,
