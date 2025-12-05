@@ -32,6 +32,8 @@ from utils import GET_OPTIMIZER
 from visualisation.Visualization import visualisation
 
 from scipy.spatial.distance import directed_hausdorff
+#device decides wether the computation is run on gpu or cpu. Computation is run on gpu if available.
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 def parse():
 
@@ -142,7 +144,9 @@ def saveResults(cases, net, savePath, vis):
         savePathCase = os.path.join(savePath, case)
         os.makedirs(savePathCase, exist_ok=True)
         for i, (x, y, fNames) in enumerate(cases[case]):
-            _, logit = validStep(x.type(torch.float32).cpu(), y.type(torch.float32).cpu(), net)
+		x = x.to(device, dtype=torch.float32)
+            	y = y.to(device, dtype=torch.float32)
+            _, logit = validStep(x, y, net)
             for img, conFFT, predFFT, fName in zip(x, y, logit, fNames):
                 # inside vis we used torch.tensor -> numpy.arry, so make sure tensors are NOT on GPU
                 img, conFFT, predFFT = img.detach().cpu(), conFFT.detach().cpu(), predFFT.detach().cpu()
@@ -169,8 +173,11 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
         net.train()
         for (x, y, _) in tqdm(trainDataLoader):
             
-            loss, logit = trainStep(x.type(torch.float32).cpu(),
-                                    y.type(torch.float32).cpu(),
+	    x = x.to(device, dtype=torch.float32)
+	    y = y.to(device, dtype=torch.float32)
+
+            loss, logit = trainStep(x,
+                                    y,
                                     net,
                                     optimizer)
             
@@ -190,8 +197,11 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
         net.eval()        
         for (x, y, fName) in validDataLoader:
             
-            loss, logit = validStep(x.type(torch.float32).cpu(),
-                                    y.type(torch.float32).cpu(),
+	    x = x.to(device, dtype=torch.float32)
+	    y = y.to(device, dtype=torch.float32)
+
+            loss, logit = validStep(x,
+                                    y,
                                     net)
             
             logit  = logit.detach().cpu().squeeze()
@@ -238,6 +248,10 @@ if __name__ == "__main__" :
     config, net = parse()
     print(config)
     
+    print("Using device:", device)
+
+    net = net.to(device)
+
     # optmizer
     ###################################################    
     optimizer = GET_OPTIMIZER(net.parameters(), config.optimizer, config.lr, config.weight_decay)
@@ -266,6 +280,6 @@ if __name__ == "__main__" :
     # train & valid
     ###################################################
     train(trainDataLoader, validDataLoader,
-          net.cpu(),
+          net,
           optimizer, 
           config)
