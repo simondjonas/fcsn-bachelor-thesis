@@ -72,6 +72,22 @@ class MyDataset(Dataset):
             imagePath, labelPath = self.pts[i]
             
             image = Image.open(imagePath)
+
+            # Robust: falls die Label-Datei nicht unter dem ursprünglichen Pfad existiert,
+            # probieren wir alternative Endungen (.png, .jpg, .jpeg).
+            if not os.path.exists(labelPath):
+                base, ext = os.path.splitext(labelPath)
+                for alt_ext in [".png", ".jpg", ".jpeg"]:
+                    candidate = base + alt_ext
+                    if os.path.exists(candidate):
+                        # Debug-Ausgabe (optional)
+                        print(f"[MyDataset] labelPath angepasst: {labelPath} -> {candidate}")
+                        labelPath = candidate
+                        break
+                else:
+                    # Wenn wir hier landen, gibt es wirklich keine passende Maske
+                    raise FileNotFoundError(f"Labeldatei nicht gefunden: {labelPath}")
+                
             label = Image.open(labelPath) 
             name  = imagePath.split("/")[-1].split(".")[0]
             
