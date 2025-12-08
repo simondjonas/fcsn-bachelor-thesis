@@ -88,7 +88,12 @@ class MyDataset(Dataset):
                     # Wenn wir hier landen, gibt es wirklich keine passende Maske
                     raise FileNotFoundError(f"Labeldatei nicht gefunden: {labelPath}")
                 
-            label = Image.open(labelPath) 
+            label = Image.open(labelPath)
+
+            # 🔴 WICHTIG: Maske auf Graustufen reduzieren
+            if label.mode != "L":
+                label = label.convert("L")
+
             name  = imagePath.split("/")[-1].split(".")[0]
             
         if self.task in ["PROSTATE"]:
