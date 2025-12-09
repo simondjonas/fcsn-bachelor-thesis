@@ -81,7 +81,7 @@ class MyDataset(Dataset):
                     candidate = base + alt_ext
                     if os.path.exists(candidate):
                         # Debug-Ausgabe (optional)
-                        print(f"[MyDataset] labelPath angepasst: {labelPath} -> {candidate}")
+                        #print(f"[MyDataset] labelPath angepasst: {labelPath} -> {candidate}")
                         labelPath = candidate
                         break
                 else:
