@@ -500,7 +500,7 @@ class DiceLoss(nn.Module):
     def forward(self, logits, true):
         
         num_classes = logits.shape[1]
-        true_1_hot = torch.eye(num_classes)[true.squeeze(1)]
+        true_1_hot = torch.eye(num_classes, device=true.device)[true.squeeze(1)]
         true_1_hot = true_1_hot.permute(0, 3, 1, 2).float()
         probas = F.softmax(logits, dim=1)
         true_1_hot = true_1_hot.type(logits.type())
