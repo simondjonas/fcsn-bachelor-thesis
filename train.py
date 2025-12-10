@@ -240,6 +240,14 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
                 
             os.makedirs(f"{path}", exist_ok=True)
             torch.save(net.state_dict(), f"{path}/ckpt.pt")
+        if (e + 1) in [100, 200, 300, 400]:
+            if "FFT" in config.model : path = f"{config.ckptPath}/{config.task}/{config.model}/{config.encoderName}_{config.learnSize}/{config.fold}"
+            else                     : path = f"{config.ckptPath}/{config.task}/{config.model}/{config.modelName}/{config.fold}"
+                
+            os.makedirs(f"{path}", exist_ok=True)
+            ckpt_name = f"epoch_{e+1}.pth"
+            torch.save(net.state_dict(), os.path.join(path, ckpt_name))
+
             
 if __name__ == "__main__" :
     
