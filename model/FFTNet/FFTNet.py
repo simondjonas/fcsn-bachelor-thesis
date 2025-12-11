@@ -40,7 +40,7 @@ class NETS(nn.Module):
         self.learnSize    = learnSize
         self.coord = coord
         self.blocks  = blocks[self.encoder_name]()
-        self.blocks = nn.Sequential(nn.Conv2d(5, 16, kernel_size=(11, 11), stride=(4, 4), padding=(2, 2)),
+        self.blocks = nn.Sequential(nn.Conv2d(5, 64, kernel_size=(11, 11), stride=(4, 4), padding=(2, 2)),
                                     *self.blocks[1:])
         self.z_shape = self.get_shape()
         self.addCoords = AddCoords()
