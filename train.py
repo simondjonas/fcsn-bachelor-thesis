@@ -245,8 +245,22 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
             else                     : path = f"{config.ckptPath}/{config.task}/{config.model}/{config.modelName}/{config.fold}"
                 
             os.makedirs(f"{path}", exist_ok=True)
-            ckpt_name = f"epoch_{e+1}.pth"
-            torch.save(net.state_dict(), os.path.join(path, ckpt_name))
+
+            # Ort des besten bisherigen Modells
+            best_ckpt = os.path.join(path, "ckpt.pt")
+
+            # Ziel: bestes Modell BIS Epoche N speichern
+            target_ckpt = os.path.join(path, f"best_upto_{e+1}.pth")
+
+            if os.path.exists(best_ckpt):
+                # state_dict laden und unter neuem Namen speichern
+                state = torch.load(best_ckpt, map_location="cpu")
+                torch.save(state, target_ckpt)
+                print(f"Saved best model up to epoch {e+1} → {target_ckpt}")
+            else:
+                print(f"WARNING: {best_ckpt} does not exist yet, cannot save best_upto_{e+1}")
+            #ckpt_name = f"epoch_{e+1}.pth"
+            #torch.save(net.state_dict(), os.path.join(path, ckpt_name))
 
             
 if __name__ == "__main__" :
