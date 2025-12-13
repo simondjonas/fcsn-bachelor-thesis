@@ -1,0 +1,182 @@
+import os
+import csv
+import torch
+from tqdm import tqdm
+from argparse import ArgumentParser
+
+from data.dataLoader import MakeDataLoader
+from visualisation.Visualization2 import visualisation
+
+from model.FFTNet import FFTNet
+from model.FFTNet import FFTNet_DSNT
+
+from scipy.spatial.distance import directed_hausdorff
+import numpy as np
+
+
+@torch.no_grad()
+def validStep(x, y, net):
+    outputs = net(x)
+    loss = net.getLoss(outputs, y)
+    return loss, outputs["logit"]
+
+
+def getMetric(pred, mask):
+    # Dice (binary)
+    dice_score_fn = lambda pred, mask: torch.sum(pred[mask == 1]) * 2.0 / (torch.sum(pred) + torch.sum(mask) + 1e-8)
+    dice = np.array(dice_score_fn(pred.view(-1), mask.view(-1)).detach().cpu())
+
+    mask_ind = np.nonzero(mask.detach().cpu().numpy())
+    mask_ind = np.stack(mask_ind, axis=1)
+
+    pred_ind = np.nonzero(pred.detach().cpu().numpy())
+    pred_ind = np.stack(pred_ind, axis=1)
+
+    if len(mask_ind) == 0 or len(pred_ind) == 0:
+        if len(mask_ind) == 0 and len(pred_ind) == 0:
+            hausdorff = 0.0
+        else:
+            hausdorff = 256 * np.sqrt(2)
+    else:
+        hausdorff_m2p = directed_hausdorff(mask_ind, pred_ind)[0]
+        hausdorff_p2m = directed_hausdorff(pred_ind, mask_ind)[0]
+        hausdorff = float(max(hausdorff_m2p, hausdorff_p2m))
+
+    return {"dice": float(dice), "haus": float(hausdorff)}
+
+
+@torch.no_grad()
+def evaluate(net, dataloader, vis, config):
+    dice_sum = 0.0
+    haus_sum = 0.0
+    net.eval()
+
+    device = next(net.parameters()).device
+
+    for (x, y, _) in tqdm(dataloader):
+        _, logit = validStep(
+            x.to(device, dtype=torch.float32),
+            y.to(device, dtype=torch.float32),
+            net
+        )
+
+        logit = logit.detach().cpu().squeeze()
+        target = y.detach().cpu().squeeze()
+
+        # FFT Modelle: Polygon aus FFTs / Ziel als Polygon aus Kontur
+        if "FFT" in config["model"]:
+            pred = vis.draw_polygon(vis.get_contour(vis.pad_FFTs(logit))).type(torch.long)
+            mask = vis.draw_polygon(vis.get_contour(target)).type(torch.long)
+        else:
+            # (für Nicht-FFT – hier eigentlich nicht nötig)
+            pred = logit.argmax(0).type(torch.long)
+            mask = target.type(torch.long)
+
+        metrics = getMetric(pred, mask)
+        dice_sum += metrics["dice"]
+        haus_sum += metrics["haus"]
+
+    dice = round(dice_sum / len(dataloader), 3)
+    haus = round(haus_sum / len(dataloader), 3)
+    return dice, haus
+
+
+def build_valid_loader(dataPath, task, inputSize, fold, codeSize, cpuN, augType="aug0"):
+    return MakeDataLoader(
+        f"{dataPath}/{task}/processed",
+        inputSize=inputSize,
+        task=task,
+        mode="valid",
+        fold=int(fold),
+        maskType=("fourier", codeSize),
+        batchN=1,
+        cpuN=cpuN,
+        augType=augType
+    )
+
+
+def main():
+    ap = ArgumentParser()
+    ap.add_argument("--task", default="ISIC")
+    ap.add_argument("--dataPath", default="/scratch/tmp/s_jona03")
+    ap.add_argument("--ckptRoot", default="/scratch/tmp/s_jona03/ckpt")
+    ap.add_argument("--encoderName", default="ResNet")
+    ap.add_argument("--learnSize", type=int, default=21)
+    ap.add_argument("--codeSize", type=int, default=71)
+    ap.add_argument("--inputSize", type=int, default=256)
+    ap.add_argument("--fold", default="0")
+    ap.add_argument("--cpuN", type=int, default=4)
+    ap.add_argument("--gpu", action="store_true", help="GPU benutzen, wenn verfügbar")
+    args = ap.parse_args()
+
+    device = "cuda" if (args.gpu and torch.cuda.is_available()) else "cpu"
+    print(f"Device: {device}")
+
+    # Gemeinsame Objekte
+    vis = visualisation(args.learnSize, args.codeSize, args.inputSize)
+    valid_loader = build_valid_loader(args.dataPath, args.task, args.inputSize, args.fold, args.codeSize, args.cpuN)
+
+    # Checkpoints die ausgewertet werden sollen
+    epochs = [100, 200, 300, 400]
+
+    def run_model(model_name):
+        # Modell bauen
+        if model_name == "FFTNet":
+            net = FFTNet.NETS(args.encoderName, args.inputSize, args.learnSize)
+        elif model_name == "FFTDSNTNet":
+            cov = 0.1
+            net = FFTNet_DSNT.NETS(args.encoderName, args.inputSize, args.learnSize, cov=cov)
+        else:
+            raise ValueError(model_name)
+
+        net = net.to(device)
+
+        # DSNT: initialize_Scale braucht einen valid-loader (wie in deinem Notebook)
+        if model_name == "FFTDSNTNet":
+            temp_loader = build_valid_loader(args.dataPath, args.task, args.inputSize, args.fold, args.codeSize, args.cpuN)
+            net.initialize_Scale(temp_loader)
+
+        ckpt_dir = f"{args.ckptRoot}/{args.task}/{model_name}/{args.encoderName}_{args.learnSize}/{args.fold}"
+        print(f"\n=== {model_name} ===")
+        print(f"ckpt_dir: {ckpt_dir}")
+
+        rows = []
+        for ep in epochs:
+            ckpt_path = os.path.join(ckpt_dir, f"best_upto_{ep}.pth")
+            if not os.path.exists(ckpt_path):
+                print(f"[WARN] fehlt: {ckpt_path}")
+                continue
+
+            state = torch.load(ckpt_path, map_location=device)
+            net.load_state_dict(state)
+            net.eval()
+
+            dice, haus = evaluate(net, valid_loader, vis, {"model": model_name})
+            print(f"{model_name} | best_upto_{ep}: DICE={dice}  HAUS={haus}")
+
+            rows.append({
+                "task": args.task,
+                "model": model_name,
+                "fold": args.fold,
+                "upto_epoch": ep,
+                "dice": dice,
+                "hausdorff": haus,
+                "ckpt_path": ckpt_path
+            })
+
+        out_csv = f"results_{model_name}_fold{args.fold}.csv"
+        with open(out_csv, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=rows[0].keys())
+            w.writeheader()
+            w.writerows(rows)
+
+        print(f"CSV geschrieben: {out_csv}")
+        return out_csv
+
+    out1 = run_model("FFTNet")
+    out2 = run_model("FFTDSNTNet")
+    print("\nFertig:", out1, out2)
+
+
+if __name__ == "__main__":
+    main()
