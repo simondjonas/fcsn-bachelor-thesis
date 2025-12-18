@@ -70,6 +70,21 @@ class MyDataset(Dataset):
         if self.task in ["PET", "ISIC", "RIM_CUP", "RIM_DISC"]:
             
             imagePath, labelPath = self.pts[i]
+
+            # Robust: falls die Image-Datei nicht unter dem ursprünglichen Pfad existiert,
+            # probieren wir alternative Endungen (.png, .jpg, .jpeg).
+            if not os.path.exists(imagePath):
+                base, ext = os.path.splitext(imagePath)
+                for alt_ext in [".png", ".jpg", ".jpeg"]:
+                    candidate = base + alt_ext
+                    if os.path.exists(candidate):
+                        # Debug-Ausgabe (optional)
+                        #print(f"[MyDataset] labelPath angepasst: {labelPath} -> {candidate}")
+                        imagePath = candidate
+                        break
+                else:
+                    # Wenn wir hier landen, gibt es wirklich keine passende Maske
+                    raise FileNotFoundError(f"Imagedatei nicht gefunden: {imagePath}")
             
             image = Image.open(imagePath)
 
