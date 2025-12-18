@@ -1,5 +1,5 @@
-task,model,fold,upto_epoch,dice,hausdorff,ckpt_path
-ISIC,FFTDSNTNet,0,100,0.85,22.486,/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_100.pth
-ISIC,FFTDSNTNet,0,200,0.858,21.482,/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_200.pth
-ISIC,FFTDSNTNet,0,300,0.859,21.112,/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_300.pth
-ISIC,FFTDSNTNet,0,400,0.86,20.936,/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_400.pth
+task;model;fold;upto_epoch;dice;hausdorff;ckpt_path
+ISIC;FFTDSNTNet;0;100;0.85;22.486;/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_100.pth
+ISIC;FFTDSNTNet;0;200;0.858;21.482;/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_200.pth
+ISIC;FFTDSNTNet;0;300;0.859;21.112;/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_300.pth
+ISIC;FFTDSNTNet;0;400;0.86;20.936;/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_400.pth

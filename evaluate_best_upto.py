@@ -166,7 +166,7 @@ def main():
 
         out_csv = f"results_{model_name}_fold{args.fold}.csv"
         with open(out_csv, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=rows[0].keys())
+            w = csv.DictWriter(f, fieldnames=rows[0].keys(),delimiter=";")
             w.writeheader()
             w.writerows(rows)
 
