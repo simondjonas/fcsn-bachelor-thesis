@@ -206,7 +206,7 @@ def parseRIMCUP(dataPath, mode, _):
     maskPaths = []
     RIM_mode = 'training_set' if mode == 'train' else 'test_set'
     for type in ['normal', 'glaucoma']:
-        imagePaths_tmp = glob.glob(f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{type}/*.png")
+        imagePaths_tmp = glob.glob(f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{type}/*.jpg")
         maskPaths_tmp = compose(list, map(getMaskpath))(imagePaths_tmp)
         imagePaths.extend(imagePaths_tmp)
         maskPaths.extend(maskPaths_tmp)
