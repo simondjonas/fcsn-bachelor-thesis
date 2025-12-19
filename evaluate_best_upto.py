@@ -164,7 +164,7 @@ def main():
                 "ckpt_path": ckpt_path
             })
 
-        out_csv = f"results_{model_name}_fold{args.fold}.csv"
+        out_csv = f"{args.task}_{model_name}_fold{args.fold}.csv"
         with open(out_csv, "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=rows[0].keys(),delimiter=";")
             w.writeheader()
