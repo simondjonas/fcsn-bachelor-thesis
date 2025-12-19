@@ -1,0 +1,5 @@
+task;model;fold;upto_epoch;dice;hausdorff;ckpt_path
+RIM_CUP;FFTNet;1;100;0.602;31.018;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTNet/ResNet_21/1/best_upto_100.pth
+RIM_CUP;FFTNet;1;200;0.602;31.018;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTNet/ResNet_21/1/best_upto_200.pth
+RIM_CUP;FFTNet;1;300;0.602;31.018;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTNet/ResNet_21/1/best_upto_300.pth
+RIM_CUP;FFTNet;1;400;0.602;31.018;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTNet/ResNet_21/1/best_upto_400.pth
