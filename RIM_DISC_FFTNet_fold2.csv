@@ -1,0 +1,5 @@
+task;model;fold;upto_epoch;dice;hausdorff;ckpt_path
+RIM_DISC;FFTNet;2;100;0.951;10.305;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTNet/ResNet_21/2/best_upto_100.pth
+RIM_DISC;FFTNet;2;200;0.954;9.886;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTNet/ResNet_21/2/best_upto_200.pth
+RIM_DISC;FFTNet;2;300;0.955;9.698;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTNet/ResNet_21/2/best_upto_300.pth
+RIM_DISC;FFTNet;2;400;0.955;9.772;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTNet/ResNet_21/2/best_upto_400.pth
