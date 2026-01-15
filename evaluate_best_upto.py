@@ -82,12 +82,12 @@ def evaluate(net, dataloader, vis, config):
     haus = round(haus_sum / len(dataloader), 3)
     haus_list.sort()
     n = len(haus_list)
-    print("Anzahl der Hausdorff-Werte:"+n)
+    print(f"Anzahl der Hausdorff-Werte: {n}")
     if n % 2 == 0:
         median = (haus_list[n//2 - 1] + haus_list[n//2]) / 2
     else:
         median = haus_list[n//2]
-    print("Hausdorff-Median:"+median)
+    print(f"Hausdorff-Median: {median}")
     return dice, haus, median
 
 
