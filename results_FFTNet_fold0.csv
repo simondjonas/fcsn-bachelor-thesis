@@ -1,5 +1,0 @@
-task;model;fold;upto_epoch;dice;hausdorff;ckpt_path
-ISIC;FFTNet;0;100;0.849;21.971;/scratch/tmp/s_jona03/ckpt/ISIC/FFTNet/ResNet_21/0/best_upto_100.pth
-ISIC;FFTNet;0;200;0.854;21.748;/scratch/tmp/s_jona03/ckpt/ISIC/FFTNet/ResNet_21/0/best_upto_200.pth
-ISIC;FFTNet;0;300;0.854;21.748;/scratch/tmp/s_jona03/ckpt/ISIC/FFTNet/ResNet_21/0/best_upto_300.pth
-ISIC;FFTNet;0;400;0.854;21.293;/scratch/tmp/s_jona03/ckpt/ISIC/FFTNet/ResNet_21/0/best_upto_400.pth
