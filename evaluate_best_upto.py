@@ -49,6 +49,7 @@ def getMetric(pred, mask):
 def evaluate(net, dataloader, vis, config):
     dice_sum = 0.0
     haus_sum = 0.0
+    haus_list = []
     net.eval()
 
     device = next(net.parameters()).device
@@ -75,10 +76,19 @@ def evaluate(net, dataloader, vis, config):
         metrics = getMetric(pred, mask)
         dice_sum += metrics["dice"]
         haus_sum += metrics["haus"]
+        haus_list.append(metrics["haus"])
 
     dice = round(dice_sum / len(dataloader), 3)
     haus = round(haus_sum / len(dataloader), 3)
-    return dice, haus
+    haus_list.sort()
+    n = len(haus_list)
+    print("Anzahl der Hausdorff-Werte:"+n)
+    if n % 2 == 0:
+        median = (haus_list[n//2 - 1] + haus_list[n//2]) / 2
+    else:
+        median = haus_list[n//2]
+    print("Hausdorff-Median:"+median)
+    return dice, haus, median
 
 
 def build_valid_loader(dataPath, task, inputSize, fold, codeSize, cpuN, augType="aug0"):
@@ -151,8 +161,8 @@ def main():
             net.load_state_dict(state)
             net.eval()
 
-            dice, haus = evaluate(net, valid_loader, vis, {"model": model_name})
-            print(f"{model_name} | best_upto_{ep}: DICE={dice}  HAUS={haus}")
+            dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name})
+            print(f"{model_name} | best_upto_{ep}: DICE={dice}  HAUS={haus} HAUS_MEDIAN={median}")
 
             rows.append({
                 "task": args.task,
@@ -160,7 +170,8 @@ def main():
                 "fold": args.fold,
                 "upto_epoch": ep,
                 "dice": dice,
-                "hausdorff": haus,
+                "hausdorff_arithmetisch": haus,
+                "hausdorff_median": median,
                 "ckpt_path": ckpt_path
             })
 
