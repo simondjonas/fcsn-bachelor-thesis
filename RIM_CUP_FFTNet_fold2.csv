@@ -1,0 +1,5 @@
+task;model;fold;upto_epoch;dice;hausdorff_arithmetisch;hausdorff_median;ckpt_path
+RIM_CUP;FFTNet;2;100;0,592;30,891;29,833;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTNet/ResNet_21/2/best_upto_100.pth
+RIM_CUP;FFTNet;2;200;0,601;31,143;28,852;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTNet/ResNet_21/2/best_upto_200.pth
+RIM_CUP;FFTNet;2;300;0,602;31,166;29,274;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTNet/ResNet_21/2/best_upto_300.pth
+RIM_CUP;FFTNet;2;400;0,602;30,901;29,155;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTNet/ResNet_21/2/best_upto_400.pth
