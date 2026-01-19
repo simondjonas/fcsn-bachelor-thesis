@@ -52,6 +52,9 @@ def evaluate(net, dataloader, vis, config):
     haus_list = []
     net.eval()
 
+    print("len(dataloader.dataset):") #nur zum Debuggen
+    print(len(dataloader.dataset)) #nur zum Debuggen
+    flag = True #nur zum Debuggen
     device = next(net.parameters()).device
 
     for (x, y, _) in tqdm(dataloader):
@@ -73,6 +76,15 @@ def evaluate(net, dataloader, vis, config):
             pred = logit.argmax(0).type(torch.long)
             mask = target.type(torch.long)
 
+        if(flag): #nur zum Debuggen
+            print("pred.sum():") #nur zum Debuggen
+            print(pred.sum()) #nur zum Debuggen
+            flag = False #nur zum Debuggen
+            print(
+                f"[DEBUG] pred.sum(): {pred.sum().item()}, "
+                f"unique pred values: {torch.unique(pred)}"
+            ) #nur zum Debuggen
+        
         metrics = getMetric(pred, mask)
         dice_sum += metrics["dice"]
         haus_sum += metrics["haus"]
@@ -88,6 +100,7 @@ def evaluate(net, dataloader, vis, config):
     else:
         median = haus_list[n//2]
     print(f"Hausdorff-Median: {median}")
+    median = round(median, 3)
     return dice, haus, median
 
 
@@ -157,9 +170,15 @@ def main():
                 print(f"[WARN] fehlt: {ckpt_path}")
                 continue
 
+            print("Loading:", ckpt_path) #nur zum Debuggen
             state = torch.load(ckpt_path, map_location=device)
             net.load_state_dict(state)
             net.eval()
+
+            sd = net.state_dict() #nur zum Debuggen
+            k = next(iter(sd)) #nur zum Debuggen
+            print(ep, k, sd[k].view(-1)[0].item()) #nur zum Debuggen
+
 
             dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name})
             print(f"{model_name} | best_upto_{ep}: DICE={dice}  HAUS={haus} HAUS_MEDIAN={median}")
@@ -169,9 +188,9 @@ def main():
                 "model": model_name,
                 "fold": args.fold,
                 "upto_epoch": ep,
-                "dice": dice,
-                "hausdorff_arithmetisch": haus,
-                "hausdorff_median": median,
+                "dice": f"{dice:.3f}".replace(".", ","),
+                "hausdorff_arithmetisch": f"{haus:.3f}".replace(".", ","),
+                "hausdorff_median": f"{median:.3f}".replace(".",","),
                 "ckpt_path": ckpt_path
             })
 
