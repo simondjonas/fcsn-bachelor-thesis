@@ -172,7 +172,21 @@ def main():
 
             print("Loading:", ckpt_path) #nur zum Debuggen
             state = torch.load(ckpt_path, map_location=device)
+
+            print("first key:", next(iter(state.keys()))) #nur zum Debuggen
+            total = 0.0 #nur zum Debuggen
+            for v in state.values(): #nur zum Debuggen
+                total += float(v.float().sum()) #nur zum Debuggen
+            print(ep, "sum(state_dict) =", total) #nur zum Debuggen
+
             net.load_state_dict(state)
+
+            sd = net.state_dict() #nur zum Debuggen
+            total2 = 0.0 #nur zum Debuggen
+            for v in sd.values(): #nur zum Debuggen
+                total2 += float(v.float().sum()) #nur zum Debuggen
+            print(ep, "sum(net.state_dict) =", total2) #nur zum Debuggen
+
             net.eval()
 
             sd = net.state_dict() #nur zum Debuggen

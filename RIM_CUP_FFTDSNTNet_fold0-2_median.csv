@@ -1,0 +1,13 @@
+task;model;fold;upto_epoch;dice;hausdorff_arithmetisch;hausdorff_median;ckpt_path
+RIM_CUP;FFTDSNTNet;0;100;0,724;20,684;18,193;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/0/best_upto_100.pth
+RIM_CUP;FFTDSNTNet;0;200;0,754;18,801;15,826;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/0/best_upto_200.pth
+RIM_CUP;FFTDSNTNet;0;300;0,758;18,364;15,668;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/0/best_upto_300.pth
+RIM_CUP;FFTDSNTNet;0;400;0,762;18,169;15,165;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/0/best_upto_400.pth
+RIM_CUP;FFTDSNTNet;1;100;0,729;20,667;17,263;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/1/best_upto_100.pth
+RIM_CUP;FFTDSNTNet;1;200;0,75;19,056;16,985;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/1/best_upto_200.pth
+RIM_CUP;FFTDSNTNet;1;300;0,755;19,021;15;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/1/best_upto_300.pth
+RIM_CUP;FFTDSNTNet;1;400;0,756;19,366;15,377;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/1/best_upto_400.pth
+RIM_CUP;FFTDSNTNet;2;100;0,73;20,787;17,592;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/2/best_upto_100.pth
+RIM_CUP;FFTDSNTNet;2;200;0,749;18,665;16,016;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/2/best_upto_200.pth
+RIM_CUP;FFTDSNTNet;2;300;0,757;18,492;16,628;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/2/best_upto_300.pth
+RIM_CUP;FFTDSNTNet;2;400;0,759;18,435;15,811;/scratch/tmp/s_jona03/ckpt/RIM_CUP/FFTDSNTNet/ResNet_21/2/best_upto_400.pth
