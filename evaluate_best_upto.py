@@ -52,12 +52,13 @@ def evaluate(net, dataloader, vis, config):
     haus_list = []
     net.eval()
 
+    DEBUG_EVAL = True #nur zum Debuggen
     print("len(dataloader.dataset):") #nur zum Debuggen
     print(len(dataloader.dataset)) #nur zum Debuggen
-    flag = True #nur zum Debuggen
+    flag = False #nur zum Debuggen
     device = next(net.parameters()).device
 
-    for (x, y, _) in tqdm(dataloader):
+    for batch_idx, (x, y, _) in enumerate(tqdm(dataloader)): #for (x, y, _) in tqdm(dataloader):, Rest nur zum Debuggen
         _, logit = validStep(
             x.to(device, dtype=torch.float32),
             y.to(device, dtype=torch.float32),
@@ -84,6 +85,13 @@ def evaluate(net, dataloader, vis, config):
                 f"[DEBUG] pred.sum(): {pred.sum().item()}, "
                 f"unique pred values: {torch.unique(pred)}"
             ) #nur zum Debuggen
+
+        if DEBUG_EVAL and batch_idx in (0, 10): #ab hier nur zum Debuggen
+            print(
+                f"[DBG] batch={batch_idx} "
+                f"pred.sum={int(pred.sum())} "
+                f"mask.sum={int(mask.sum())}"
+            ) #bis hier nur zum Debuggen
         
         metrics = getMetric(pred, mask)
         dice_sum += metrics["dice"]
@@ -179,7 +187,35 @@ def main():
                 total += float(v.float().sum()) #nur zum Debuggen
             print(ep, "sum(state_dict) =", total) #nur zum Debuggen
 
+            DEBUG = True #ab hier alles zum Debuggen
+
+            if DEBUG:
+                # 1) Key-Check (DataParallel etc.)
+                first_k = next(iter(state.keys()))
+                print(f"[DBG] ep={ep} first_key={first_k}")
+
+                # 2) non-finite Keys finden (nur Anzahl + erste 3 Keys)
+                bad_keys = [k for k, v in state.items() if not torch.isfinite(v).all()]
+                print(f"[DBG] ep={ep} nonfinite_keys={len(bad_keys)} sample={bad_keys[:3]}")
+
+                # 3) robuste Signatur (inf/nan werden neutralisiert)
+                sig_state = 0.0
+                for v in state.values():
+                    vv = torch.nan_to_num(v.float(), nan=0.0, posinf=0.0, neginf=0.0)
+                    sig_state += float(vv.abs().sum())
+                print(f"[DBG] ep={ep} sig_state_abs={sig_state:.6e}") #bis hier alles zum Debuggen
+
+
             net.load_state_dict(state)
+
+            if DEBUG: #ab hier alles zum Debuggen
+                sd = net.state_dict()
+                sig_net = 0.0
+                for v in sd.values():
+                    vv = torch.nan_to_num(v.float(), nan=0.0, posinf=0.0, neginf=0.0)
+                    sig_net += float(vv.abs().sum())
+                print(f"[DBG] ep={ep} sig_net_abs={sig_net:.6e}") #bis hier alles zum Debuggen
+
 
             sd = net.state_dict() #nur zum Debuggen
             total2 = 0.0 #nur zum Debuggen
