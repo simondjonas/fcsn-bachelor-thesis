@@ -12,6 +12,7 @@ from model.FFTNet import FFTNet_DSNT
 
 from scipy.spatial.distance import directed_hausdorff
 import numpy as np
+from visualisation.vis_hausdorff import export_hausdorff_examples
 
 
 @torch.no_grad()
@@ -92,6 +93,10 @@ def evaluate(net, dataloader, vis, config):
                 f"pred.sum={int(pred.sum())} "
                 f"mask.sum={int(mask.sum())}"
             ) #bis hier nur zum Debuggen
+            x, y, name = next(iter(dataloader))
+            print("image shape:", getattr(x, "shape", None), "dtype:", getattr(x, "dtype", None))
+            print("label shape:", getattr(y, "shape", None), "dtype:", getattr(y, "dtype", None))
+            print("label min/max:", float(y.min()), float(y.max()))
         
         metrics = getMetric(pred, mask)
         dice_sum += metrics["dice"]
@@ -150,7 +155,7 @@ def main():
     # Checkpoints die ausgewertet werden sollen
     epochs = [100, 200, 300, 400]
 
-    def run_model(model_name):
+    def run_model(model_name, fold, task):
         # Modell bauen
         if model_name == "FFTNet":
             net = FFTNet.NETS(args.encoderName, args.inputSize, args.learnSize)
@@ -161,6 +166,16 @@ def main():
             raise ValueError(model_name)
 
         net = net.to(device)
+
+        out_dir = os.path.join("vis", task, model_name, f"fold{fold}")
+        export_hausdorff_examples(
+            model=net,
+            dataloader=valid_loader,
+            device=device,
+            out_dir=out_dir,
+            k=5,
+            thr=0.5
+        )
 
         # DSNT: initialize_Scale braucht einen valid-loader (wie in deinem Notebook)
         if model_name == "FFTDSNTNet":
@@ -253,8 +268,10 @@ def main():
         print(f"CSV geschrieben: {out_csv}")
         return out_csv
 
-    out1 = run_model("FFTNet")
-    out2 = run_model("FFTDSNTNet")
+    fold = int(args.fold)
+    task = args.task 
+    out1 = run_model("FFTNet",fold,task)
+    out2 = run_model("FFTDSNTNet",fold,task)
     print("\nFertig:", out1, out2)
 
 
