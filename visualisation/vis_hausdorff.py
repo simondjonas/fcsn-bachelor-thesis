@@ -64,9 +64,42 @@ def export_hausdorff_examples(
         x = x_t.to(device, dtype=torch.float32)
         with torch.no_grad():
             out = model(x)
+
+        if isinstance(out, dict): #nur temporär zum Debuggen
+            print("[DBG] model output keys:", list(out.keys()))
+
+
+        # --- unwrap common containers ---
         if isinstance(out, (list, tuple)):
             out = out[0]
 
+        if isinstance(out, dict):
+            # Prefer common keys
+            preferred_keys = ["logit", "logits", "pred", "prediction", "mask", "out", "output"]
+            tensor = None
+
+            for k in preferred_keys:
+                if k in out and torch.is_tensor(out[k]):
+                    tensor = out[k]
+                    break
+
+            # Fallback: pick first tensor that looks like a segmentation output
+            if tensor is None:
+                for k, v in out.items():
+                    if torch.is_tensor(v) and v.ndim in (3, 4):
+                        tensor = v
+                        break
+
+            if tensor is None:
+                raise ValueError(f"Model returned dict without tensor outputs. Keys: {list(out.keys())}")
+
+            out = tensor
+
+        # --- now out should be a tensor ---
+        if not torch.is_tensor(out):
+            raise ValueError(f"Unexpected model output type: {type(out)}")
+
+        # robust against various output shapes
         if out.ndim == 4 and out.shape[1] == 1:
             prob = torch.sigmoid(out)[:, 0]
         elif out.ndim == 4 and out.shape[1] == 2:
@@ -74,9 +107,10 @@ def export_hausdorff_examples(
         elif out.ndim == 3:
             prob = torch.sigmoid(out)
         else:
-            raise ValueError(f"Unerwartete Model-Output-Form: {tuple(out.shape)}")
+            raise ValueError(f"Unexpected output shape after unwrapping: {tuple(out.shape)}")
 
         return (prob.detach().cpu() > thr).to(torch.uint8)
+
 
     def normalize_for_vis(img_np: np.ndarray) -> np.ndarray:
         mn, mx = float(img_np.min()), float(img_np.max())
