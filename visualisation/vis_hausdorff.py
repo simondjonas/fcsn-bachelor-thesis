@@ -65,8 +65,8 @@ def export_hausdorff_examples(
         with torch.no_grad():
             out = model(x)
 
-        if isinstance(out, dict): #nur temporär zum Debuggen
-            print("[DBG] model output keys:", list(out.keys()))
+        #if isinstance(out, dict): #nur temporär zum Debuggen
+        #    print("[DBG] model output keys:", list(out.keys()))
 
 
         # --- unwrap common containers ---

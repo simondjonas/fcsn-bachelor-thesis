@@ -92,11 +92,11 @@ def evaluate(net, dataloader, vis, config):
                 f"[DBG] batch={batch_idx} "
                 f"pred.sum={int(pred.sum())} "
                 f"mask.sum={int(mask.sum())}"
-            ) #bis hier nur zum Debuggen
+            ) 
             x, y, name = next(iter(dataloader))
             print("image shape:", getattr(x, "shape", None), "dtype:", getattr(x, "dtype", None))
             print("label shape:", getattr(y, "shape", None), "dtype:", getattr(y, "dtype", None))
-            print("label min/max:", float(y.min()), float(y.max()))
+            print("label min/max:", float(y.min()), float(y.max())) #bis hier nur zum Debuggen
         
         metrics = getMetric(pred, mask)
         dice_sum += metrics["dice"]
