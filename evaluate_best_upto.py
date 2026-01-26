@@ -14,6 +14,9 @@ from scipy.spatial.distance import directed_hausdorff
 import numpy as np
 from visualisation.vis_hausdorff import export_hausdorff_examples
 
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 @torch.no_grad()
 def validStep(x, y, net):
@@ -53,13 +56,19 @@ def evaluate(net, dataloader, vis, config):
     haus_list = []
     net.eval()
 
+    # ---- Beispiel-Export (einfach deaktivierbar) ----
+    EXPORT_EXAMPLES = True   # <- auf False setzen, oder Block später entfernen
+    EX_K = 5                 # low/mid/high jeweils 5 Bilder
+    examples = []            # sammelt (haus, name, img_np, mask_np, pred_np, cmap)
+
+
     DEBUG_EVAL = True #nur zum Debuggen
     print("len(dataloader.dataset):") #nur zum Debuggen
     print(len(dataloader.dataset)) #nur zum Debuggen
     flag = False #nur zum Debuggen
     device = next(net.parameters()).device
 
-    for batch_idx, (x, y, _) in enumerate(tqdm(dataloader)): #for (x, y, _) in tqdm(dataloader):, Rest nur zum Debuggen
+    for batch_idx, (x, y, name) in enumerate(tqdm(dataloader)): #for (x, y, _) in tqdm(dataloader):, Rest nur zum Debuggen
         _, logit = validStep(
             x.to(device, dtype=torch.float32),
             y.to(device, dtype=torch.float32),
@@ -93,15 +102,43 @@ def evaluate(net, dataloader, vis, config):
                 f"pred.sum={int(pred.sum())} "
                 f"mask.sum={int(mask.sum())}"
             ) 
-            x, y, name = next(iter(dataloader))
-            print("image shape:", getattr(x, "shape", None), "dtype:", getattr(x, "dtype", None))
-            print("label shape:", getattr(y, "shape", None), "dtype:", getattr(y, "dtype", None))
-            print("label min/max:", float(y.min()), float(y.max())) #bis hier nur zum Debuggen
         
         metrics = getMetric(pred, mask)
         dice_sum += metrics["dice"]
         haus_sum += metrics["haus"]
         haus_list.append(metrics["haus"])
+
+        # ---- Beispiele sammeln (Batchsize=1) ----
+        if EXPORT_EXAMPLES:
+            # name kommt als list/tuple mit einem Element oder direkt als string
+            if isinstance(name, (list, tuple)):
+                name_str = str(name[0])
+            else:
+                name_str = str(name)
+
+            # Image für Anzeige: x ist (1,C,H,W)
+            img = x.detach().cpu().squeeze(0)  # (C,H,W)
+            if img.ndim == 3 and img.shape[0] in (1, 3):
+                if img.shape[0] == 1:
+                    img_np = img[0].numpy()
+                    cmap = "gray"
+                else:
+                    img_np = img.permute(1, 2, 0).numpy()
+                    cmap = None
+            else:
+                img_np = img.numpy()
+                cmap = "gray"
+
+            # Normalisieren für Darstellung
+            mn, mx = float(np.min(img_np)), float(np.max(img_np))
+            if mx > mn:
+                img_np = (img_np - mn) / (mx - mn)
+
+            pred_np = pred.detach().cpu().numpy().astype(np.uint8)
+            mask_np = mask.detach().cpu().numpy().astype(np.uint8)
+            haus_val = float(metrics["haus"])
+
+            examples.append((haus_val, name_str, img_np, mask_np, pred_np, cmap))
 
     dice = round(dice_sum / len(dataloader), 3)
     haus = round(haus_sum / len(dataloader), 3)
@@ -114,6 +151,50 @@ def evaluate(net, dataloader, vis, config):
         median = haus_list[n//2]
     print(f"Hausdorff-Median: {median}")
     median = round(median, 3)
+
+    # ---- Beispiele speichern ----
+    if EXPORT_EXAMPLES and len(examples) > 0:
+        task = config.get("task", "UNKNOWN_TASK")
+        fold = config.get("fold", "0")
+        model_name = config.get("model", "UNKNOWN_MODEL")
+
+        out_dir = os.path.join("vis", task, model_name, f"fold{fold}")
+        os.makedirs(out_dir, exist_ok=True)
+
+        examples.sort(key=lambda t: t[0])
+        n = len(examples)
+        k = min(EX_K, n)
+
+        low = examples[:k]
+        high = examples[-k:] if n >= k else examples[:]
+        mid_center = n // 2
+        mid_start = max(0, mid_center - k // 2)
+        mid = examples[mid_start: mid_start + k]
+
+        def save_set(tag, items):
+            for (haus_val, name_str, img_np, mask_np, pred_np, cmap) in items:
+                fig, axs = plt.subplots(1, 4, figsize=(16, 4))
+                axs[0].imshow(img_np, cmap=cmap); axs[0].set_title("Image"); axs[0].axis("off")
+                axs[1].imshow(mask_np, cmap="gray"); axs[1].set_title("GT"); axs[1].axis("off")
+                axs[2].imshow(pred_np, cmap="gray"); axs[2].set_title("Pred"); axs[2].axis("off")
+                axs[3].imshow(img_np, cmap=cmap)
+                axs[3].imshow(mask_np, alpha=0.35, cmap="Greens")
+                axs[3].imshow(pred_np, alpha=0.35, cmap="Reds")
+                axs[3].set_title(f"Overlay | HD={haus_val:.2f}"); axs[3].axis("off")
+
+                fig.suptitle(f"{tag} | {name_str} | HD={haus_val:.2f}", y=1.02)
+                plt.tight_layout()
+
+                safe = name_str.replace("/", "_").replace("\\", "_").replace(" ", "_")
+                fname = f"{tag}_HD{haus_val:.2f}_{safe}.png"
+                plt.savefig(os.path.join(out_dir, fname), dpi=200, bbox_inches="tight")
+                plt.close(fig)
+
+        save_set("low", low)
+        save_set("mid", mid)
+        save_set("high", high)
+
+        print(f"[EXPORT] saved low/mid/high examples to: {out_dir}")
     return dice, haus, median
 
 
@@ -167,15 +248,15 @@ def main():
 
         net = net.to(device)
 
-        out_dir = os.path.join("vis", task, model_name, f"fold{fold}")
-        export_hausdorff_examples(
-            model=net,
-            dataloader=valid_loader,
-            device=device,
-            out_dir=out_dir,
-            k=5,
-            thr=0.5
-        )
+        #out_dir = os.path.join("vis", task, model_name, f"fold{fold}")
+        #export_hausdorff_examples(
+        #    model=net,
+        #    dataloader=valid_loader,
+        #    device=device,
+        #    out_dir=out_dir,
+        #    k=5,
+        #    thr=0.5
+        #)
 
         # DSNT: initialize_Scale braucht einen valid-loader (wie in deinem Notebook)
         if model_name == "FFTDSNTNet":
@@ -245,7 +326,7 @@ def main():
             print(ep, k, sd[k].view(-1)[0].item()) #nur zum Debuggen
 
 
-            dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name})
+            dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name, "task": task, "fold": fold})
             print(f"{model_name} | best_upto_{ep}: DICE={dice}  HAUS={haus} HAUS_MEDIAN={median}")
 
             rows.append({
