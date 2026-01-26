@@ -18,6 +18,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+print("CUDA_VISIBLE_DEVICES:", os.environ.get("CUDA_VISIBLE_DEVICES"))
+print("torch:", torch.__version__)
+print("torch.version.cuda:", torch.version.cuda)
+print("torch.cuda.is_available:", torch.cuda.is_available())
+if torch.cuda.is_available():
+    print("device:", torch.cuda.get_device_name(0))
+
 @torch.no_grad()
 def validStep(x, y, net):
     outputs = net(x)
