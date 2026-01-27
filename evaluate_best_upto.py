@@ -64,7 +64,7 @@ def evaluate(net, dataloader, vis, config):
     net.eval()
 
     # ---- Beispiel-Export (einfach deaktivierbar) ----
-    EXPORT_EXAMPLES = config.saveExamples   # <- auf False setzen, oder Block später entfernen
+    EXPORT_EXAMPLES = bool(config.saveExamples)   # <- auf False setzen, oder Block später entfernen
     EX_K = 5                 # low/mid/high jeweils 5 Bilder
     examples = []            # sammelt (haus, name, img_np, mask_np, pred_np, cmap)
 
@@ -360,7 +360,7 @@ def main():
 
     fold = int(args.fold)
     task = args.task
-    saveExamples = args.saveExamples
+    saveExamples = bool(args.saveExamples)
     out1 = run_model("FFTNet",fold,task,saveExamples = saveExamples)
     out2 = run_model("FFTDSNTNet",fold,task,saveExamples = saveExamples)
     print("\nFertig:", out1, out2)
