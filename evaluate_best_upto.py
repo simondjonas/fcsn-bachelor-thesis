@@ -64,7 +64,7 @@ def evaluate(net, dataloader, vis, config):
     net.eval()
 
     # ---- Beispiel-Export (einfach deaktivierbar) ----
-    EXPORT_EXAMPLES = True   # <- auf False setzen, oder Block später entfernen
+    EXPORT_EXAMPLES = config.saveExamples   # <- auf False setzen, oder Block später entfernen
     EX_K = 5                 # low/mid/high jeweils 5 Bilder
     examples = []            # sammelt (haus, name, img_np, mask_np, pred_np, cmap)
 
@@ -164,8 +164,9 @@ def evaluate(net, dataloader, vis, config):
         task = config.get("task", "UNKNOWN_TASK")
         fold = config.get("fold", "0")
         model_name = config.get("model", "UNKNOWN_MODEL")
+        epoch = config.get("epoch")
 
-        out_dir = os.path.join("vis", task, model_name, f"fold{fold}")
+        out_dir = os.path.join("vis", task, model_name, f"fold{fold}", f"epoch{epoch}")
         os.makedirs(out_dir, exist_ok=True)
 
         examples.sort(key=lambda t: t[0])
@@ -189,7 +190,7 @@ def evaluate(net, dataloader, vis, config):
                 axs[3].imshow(pred_np, alpha=0.35, cmap="Reds")
                 axs[3].set_title(f"Overlay | HD={haus_val:.2f}"); axs[3].axis("off")
 
-                fig.suptitle(f"{tag} | {name_str} | HD={haus_val:.2f}", y=1.02)
+                fig.suptitle(f"{tag} | {name_str} | HD={haus_val:.2f} | epoch={epoch}", y=1.02)
                 plt.tight_layout()
 
                 safe = name_str.replace("/", "_").replace("\\", "_").replace(" ", "_")
@@ -231,6 +232,7 @@ def main():
     ap.add_argument("--fold", default="0")
     ap.add_argument("--cpuN", type=int, default=4)
     ap.add_argument("--gpu", action="store_true", help="GPU benutzen, wenn verfügbar")
+    ap.add_argument("--saveExamples", type=bool, default=True)
     args = ap.parse_args()
 
     device = "cuda" if (args.gpu and torch.cuda.is_available()) else "cpu"
@@ -243,7 +245,7 @@ def main():
     # Checkpoints die ausgewertet werden sollen
     epochs = [100, 200, 300, 400]
 
-    def run_model(model_name, fold, task):
+    def run_model(model_name, fold, task, saveExamples = True):
         # Modell bauen
         if model_name == "FFTNet":
             net = FFTNet.NETS(args.encoderName, args.inputSize, args.learnSize)
@@ -333,7 +335,7 @@ def main():
             print(ep, k, sd[k].view(-1)[0].item()) #nur zum Debuggen
 
 
-            dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name, "task": task, "fold": fold})
+            dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name, "task": task, "fold": fold, "epoch": ep, "saveExamples": saveExamples})
             print(f"{model_name} | best_upto_{ep}: DICE={dice}  HAUS={haus} HAUS_MEDIAN={median}")
 
             rows.append({
@@ -357,9 +359,10 @@ def main():
         return out_csv
 
     fold = int(args.fold)
-    task = args.task 
-    out1 = run_model("FFTNet",fold,task)
-    out2 = run_model("FFTDSNTNet",fold,task)
+    task = args.task
+    saveExamples = args.saveExamples
+    out1 = run_model("FFTNet",fold,task,saveExamples = saveExamples)
+    out2 = run_model("FFTDSNTNet",fold,task,saveExamples = saveExamples)
     print("\nFertig:", out1, out2)
 
 
