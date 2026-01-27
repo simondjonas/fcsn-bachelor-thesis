@@ -28,8 +28,8 @@ if torch.cuda.is_available():
 @torch.no_grad()
 def validStep(x, y, net):
     outputs = net(x)
-    loss = net.getLoss(outputs, y)
-    return loss, outputs["logit"]
+    #loss = net.getLoss(outputs, y)
+    return None, outputs["logit"]
 
 
 def getMetric(pred, mask):
@@ -64,7 +64,7 @@ def evaluate(net, dataloader, vis, config):
     net.eval()
 
     # ---- Beispiel-Export (einfach deaktivierbar) ----
-    EXPORT_EXAMPLES = bool(config.saveExamples)   # <- auf False setzen, oder Block später entfernen
+    EXPORT_EXAMPLES = bool(config.get("saveExamples", False))   # <- auf False setzen, oder Block später entfernen
     EX_K = 5                 # low/mid/high jeweils 5 Bilder
     examples = []            # sammelt (haus, name, img_np, mask_np, pred_np, cmap)
 
@@ -232,7 +232,15 @@ def main():
     ap.add_argument("--fold", default="0")
     ap.add_argument("--cpuN", type=int, default=4)
     ap.add_argument("--gpu", action="store_true", help="GPU benutzen, wenn verfügbar")
-    ap.add_argument("--saveExamples", type=bool, default=True)
+    ap.add_argument(
+        "--saveExamples",
+        action="store_true",
+        help=(
+            "Beispielbilder speichern. Pro Fold und Evaluationslauf werden die 5 besten, "
+            "5 schlechtesten und 5 durchschnittlichen Bilder basierend auf dem "
+            "Hausdorff-Abstand gespeichert."
+        )
+    )
     args = ap.parse_args()
 
     device = "cuda" if (args.gpu and torch.cuda.is_available()) else "cpu"
@@ -245,7 +253,7 @@ def main():
     # Checkpoints die ausgewertet werden sollen
     epochs = [100, 200, 300, 400]
 
-    def run_model(model_name, fold, task, saveExamples = True):
+    def run_model(model_name, fold, task, saveExamples = False):
         # Modell bauen
         if model_name == "FFTNet":
             net = FFTNet.NETS(args.encoderName, args.inputSize, args.learnSize)
@@ -360,7 +368,7 @@ def main():
 
     fold = int(args.fold)
     task = args.task
-    saveExamples = bool(args.saveExamples)
+    saveExamples = args.saveExamples
     out1 = run_model("FFTNet",fold,task,saveExamples = saveExamples)
     out2 = run_model("FFTDSNTNet",fold,task,saveExamples = saveExamples)
     print("\nFertig:", out1, out2)
