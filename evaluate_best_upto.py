@@ -75,7 +75,16 @@ def evaluate(net, dataloader, vis, config):
     flag = False #nur zum Debuggen
     device = next(net.parameters()).device
 
-    for batch_idx, (x, y, name) in enumerate(tqdm(dataloader)): #for (x, y, _) in tqdm(dataloader):, Rest nur zum Debuggen
+    for batch_idx, (x, y, name) in enumerate(tqdm(dataloader)): #for (x, y, name) in tqdm(dataloader):, Rest nur zum Debuggen
+        if batch_idx == 0:  # nur einmal ausgeben
+            print("x.min:", x.min().item())
+            print("x.max:", x.max().item())
+            print("x.mean:", x.mean().item())
+            print("x.std:", x.std().item())
+            for c in range(x.shape[1]):
+                print(f"channel {c}: min={x[:,c].min().item():.3f}, max={x[:,c].max().item():.3f}")
+
+
         _, logit = validStep(
             x.to(device, dtype=torch.float32),
             y.to(device, dtype=torch.float32),
