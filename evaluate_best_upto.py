@@ -379,8 +379,8 @@ def main():
     task = args.task
     saveExamples = args.saveExamples
     out1 = run_model("FFTNet",fold,task,saveExamples = saveExamples)
-    #out2 = run_model("FFTDSNTNet",fold,task,saveExamples = saveExamples)
-    print("\nFertig:", out1, "out2")
+    out2 = run_model("FFTDSNTNet",fold,task,saveExamples = saveExamples)
+    print("\nFertig:", out1, out2)
 
 
 if __name__ == "__main__":
