@@ -103,7 +103,7 @@ class NETS(nn.Module):
         W, O = self.learnSize // 2, self.learnSize % 2
         y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
         
-        weights = get_weight(y_low).to("cuda")
+        weights = get_weight(y_low).to(y_low.device)
     
         loss = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
         

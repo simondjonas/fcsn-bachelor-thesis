@@ -31,8 +31,8 @@ class AddCoords(nn.Module):
 
         ret = torch.cat([
             input_tensor,
-            xx_channel.type_as(input_tensor),
-            yy_channel.type_as(input_tensor)], dim=1)
+            xx_channel.to(input_tensor.device).type_as(input_tensor),
+            yy_channel.to(input_tensor.device).type_as(input_tensor)], dim=1)
 
         if self.with_r:
             rr = torch.sqrt(torch.pow(xx_channel.type_as(input_tensor) - 0.5, 2) + torch.pow(yy_channel.type_as(input_tensor) - 0.5, 2))

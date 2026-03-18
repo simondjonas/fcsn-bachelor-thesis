@@ -1,0 +1,13 @@
+task;model;fold;upto_epoch;dice;hausdorff_arithmetisch;hausdorff_median;ckpt_path
+RIM_DISC;FFTDSNTNet;0;100;0.95;Okt 27;9.271.109.059.321.270;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/0/best_upto_100.pth
+RIM_DISC;FFTDSNTNet;0;200;0.955;9.535;8.602.325.267.042.620;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/0/best_upto_200.pth
+RIM_DISC;FFTDSNTNet;0;300;0.956;9.456;8.273.769.561.268.550;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/0/best_upto_300.pth
+RIM_DISC;FFTDSNTNet;0;400;0.956;9.281;8.031.128.874.149.270;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/0/best_upto_400.pth
+RIM_DISC;FFTDSNTNet;1;100;0.951;10.326;9.460.407.056.280.870;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/1/best_upto_100.pth
+RIM_DISC;FFTDSNTNet;1;200;0.956;9.272;806.225.774.829.855;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/1/best_upto_200.pth
+RIM_DISC;FFTDSNTNet;1;300;0.957;9.306;8.246.211.251.235.320;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/1/best_upto_300.pth
+RIM_DISC;FFTDSNTNet;1;400;0.958;9.135;8.0;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/1/best_upto_400.pth
+RIM_DISC;FFTDSNTNet;2;100;0.951;10.258;9.326.762.794.674.740;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/2/best_upto_100.pth
+RIM_DISC;FFTDSNTNet;2;200;0.957;09. Feb;854.400.374.531.753;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/2/best_upto_200.pth
+RIM_DISC;FFTDSNTNet;2;300;0.958;9.171;806.225.774.829.855;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/2/best_upto_300.pth
+RIM_DISC;FFTDSNTNet;2;400;0.958;9.046;8.0;/scratch/tmp/s_jona03/ckpt/RIM_DISC/FFTDSNTNet/ResNet_21/2/best_upto_400.pth

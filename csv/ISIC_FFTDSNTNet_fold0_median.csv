@@ -1,0 +1,5 @@
+task;model;fold;upto_epoch;dice;hausdorff_arithmetisch;hausdorff_median;ckpt_path
+ISIC;FFTDSNTNet;0;100;0,850;22,487;16,447;/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_100.pth
+ISIC;FFTDSNTNet;0;200;0,858;21,483;15,394;/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_200.pth
+ISIC;FFTDSNTNet;0;300;0,859;21,112;14,422;/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_300.pth
+ISIC;FFTDSNTNet;0;400;0,860;20,932;14,933;/scratch/tmp/s_jona03/ckpt/ISIC/FFTDSNTNet/ResNet_21/0/best_upto_400.pth
