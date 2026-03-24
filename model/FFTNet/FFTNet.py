@@ -136,11 +136,21 @@ def l2_weighted(y, y_pred, weight):
 
 def shift_invariant_fourier_loss(y_full, logit, learnSize, max_shifts=None):
     """
-    y_full:  Ground truth Fourier coefficients, shape (B, 2, N_full)
-    logit:   predicted low-frequency Fourier coefficients, shape (B, 2, learnSize)
-    learnSize: number of learned low frequencies
-    max_shifts: if None, test all shifts 0..N_full-1.
-                Otherwise test only this many equally spaced shifts.
+    This function computes the loss between predicted Fourier coefficients and the
+    ground truth in a shift-invariant manner. This means that the choice of the
+    starting point of the boundary curve does not affect the loss.
+
+    To achieve this, the loss is first computed between the predicted coefficients
+    and the ground truth for a given starting point. Then, the ground truth is
+    cyclically shifted to alternative starting points, and the loss is recomputed
+    for each shift. In total, up to max_shifts shifts are evaluated. The final loss
+    is the minimum over all computed losses.
+    Args:
+        y_full:  Ground truth Fourier coefficients, shape (B, 2, N_full)
+        logit:   predicted low-frequency Fourier coefficients, shape (B, 2, learnSize)
+        learnSize: number of learned low frequencies
+        max_shifts: if None, test all shifts 0..N_full-1.
+                    Otherwise test only this many equally spaced shifts.
 
     Returns:
         scalar loss
