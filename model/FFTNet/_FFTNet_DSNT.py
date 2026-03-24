@@ -14,6 +14,8 @@ import torch.nn.functional as F
 
 from torchvision.models import alexnet, vgg16, resnet34, resnet50
 
+from FFTNet import shift_invariant_fourier_loss
+
 try:
     from .ViT import VisionTransformer, CONFIGS as vitConfigs
     from .backbone.drn import drn_d_54 as DResNet54
@@ -147,12 +149,18 @@ class NETS(nn.Module):
 
         # First calculate loss
         # We only learn low freqeuncies of 'y' (label).
-        W, O = self.learnSize // 2, self.learnSize % 2
-        y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
+        #W, O = self.learnSize // 2, self.learnSize % 2
+        #y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
         
-        weights = get_weight(y_low)
+        #weights = get_weight(y_low)
     
-        loss1 = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+        #loss1 = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+        loss1 = shift_invariant_fourier_loss(
+        y_full=y,
+        logit=logit,
+        learnSize=self.learnSize,
+        max_shifts=None
+        )
         
         # Second calculate JS Divergence regularization
         target_dist = self.get_targetDist(p, num_points=self.hm_outSize, cov=self.cov)
