@@ -6,6 +6,7 @@ ckpt/
 *.ods
 *.log
 *.csv
+*.xlsx
 
 data/datasets/
 # Python-Caches
