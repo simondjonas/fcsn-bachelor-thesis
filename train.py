@@ -168,13 +168,15 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
     
     bestValidDice, bestValidHaus = 0, np.inf
     bestDiceEpoch, bestHausEpoch = 0, 0
-    net.train()    
+    net.train()
+    freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
     for i,e in enumerate(range(config.epochN)):
         
         # train 
         ######################################################
         lossTrain = 0
         net.train()
+        freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
         step = 0 #only for debugging
         for (x, y, _) in tqdm(trainDataLoader):
             x = x.to(device, dtype=torch.float32)
@@ -293,6 +295,29 @@ def count_nonfinite_buffers(net):
                 bad.append(n)
     return bad
 
+def reset_encoder_batchnorm(net):
+    """
+    This function resets the batchnorm of a given net to prevent blocks.1.running_var 
+    from becoming infinity. This problem occured many times during training before 
+    this function was written.
+    Args:
+        net: The net which contains the batchnorm that needs to be reset.
+    """
+    for m in net.blocks.modules():
+        if isinstance(m, torch.nn.BatchNorm2d):
+            m.reset_running_stats()
+
+def freeze_encoder_batchnorm(net):
+    """
+    This function freezes the batchnorm of a given net to prevent blocks.1.running_var 
+    from becoming infinity. This problem occured many times during training before 
+    this function was written.
+    Args:
+        net: The net which contains the batchnorm that needs to be freezed.
+    """
+    for m in net.blocks.modules():
+        if isinstance(m, torch.nn.BatchNorm2d):
+            m.eval()
             
 if __name__ == "__main__" :
     
@@ -302,6 +327,7 @@ if __name__ == "__main__" :
     print("Using device:", device)
 
     net = net.to(device)
+    reset_encoder_batchnorm(net) #to prevent blocks.1.running_var to become infinity
 
     # optmizer
     ###################################################    
