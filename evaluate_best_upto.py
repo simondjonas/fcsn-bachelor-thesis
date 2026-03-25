@@ -17,6 +17,7 @@ from visualisation.vis_hausdorff import export_hausdorff_examples
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import time
 from datetime import datetime
 
 print("CUDA_VISIBLE_DEVICES:", os.environ.get("CUDA_VISIBLE_DEVICES"))
@@ -176,7 +177,7 @@ def evaluate(net, dataloader, vis, config):
         model_name = config.get("model", "UNKNOWN_MODEL")
         epoch = config.get("epoch")
 
-        vis_path = config.vis_path
+        vis_path = config.get("vis_path")
 
         out_dir = os.path.join(vis_path, task, model_name, f"fold{fold}", f"epoch{epoch}")
         os.makedirs(out_dir, exist_ok=True)
@@ -245,13 +246,11 @@ def setup_experiment_dirs(args, save_config=True):
 
     base_dir = args.outputPath
 
+    job_id = os.environ.get("SLURM_JOB_ID")
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    job_id = os.environ.get("SLURM_JOB_ID", "nojob")
-
-    parts = [timestamp, f"job{job_id}"]
-
-    run_name = "_".join(parts)
-    run_dir = os.path.join(base_dir, run_name)
+    if job_id is None:
+        job_id = f"local_{timestamp}"
+    run_dir = os.path.join(base_dir, f"job{job_id}")
 
     csv_path = os.path.join(run_dir, "csv")
     vis_path = os.path.join(run_dir, "vis")

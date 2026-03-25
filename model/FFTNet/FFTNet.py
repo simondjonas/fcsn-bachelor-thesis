@@ -101,7 +101,7 @@ class NETS(nn.Module):
 
         # We only learn low freqeuncies of 'y' (label).
         #W, O = self.learnSize // 2, self.learnSize % 2
-       # y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
+        #y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
         
         #weights = get_weight(y_low).to(y_low.device)
     
