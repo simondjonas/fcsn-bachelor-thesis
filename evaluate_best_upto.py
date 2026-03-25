@@ -17,6 +17,7 @@ from visualisation.vis_hausdorff import export_hausdorff_examples
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from datetime import datetime
 
 print("CUDA_VISIBLE_DEVICES:", os.environ.get("CUDA_VISIBLE_DEVICES"))
 print("torch:", torch.__version__)
@@ -175,7 +176,9 @@ def evaluate(net, dataloader, vis, config):
         model_name = config.get("model", "UNKNOWN_MODEL")
         epoch = config.get("epoch")
 
-        out_dir = os.path.join("vis", task, model_name, f"fold{fold}", f"epoch{epoch}")
+        vis_path = config.vis_path
+
+        out_dir = os.path.join(vis_path, task, model_name, f"fold{fold}", f"epoch{epoch}")
         os.makedirs(out_dir, exist_ok=True)
 
         examples.sort(key=lambda t: t[0])
@@ -229,6 +232,44 @@ def build_valid_loader(dataPath, task, inputSize, fold, codeSize, cpuN, augType=
     )
 
 
+def setup_experiment_dirs(args, save_config=True):
+    """
+    Erstellt einen eindeutigen Run-Ordner mit Unterordnern für csv und vis.
+
+    Erwartet:
+        args.outputPath   -> Basisordner, z. B. "results"
+
+    Gibt zurück:
+        csv_path, vis_path
+    """
+
+    base_dir = args.outputPath
+
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    job_id = os.environ.get("SLURM_JOB_ID", "nojob")
+
+    parts = [timestamp, f"job{job_id}"]
+
+    run_name = "_".join(parts)
+    run_dir = os.path.join(base_dir, run_name)
+
+    csv_path = os.path.join(run_dir, "csv")
+    vis_path = os.path.join(run_dir, "vis")
+
+    os.makedirs(csv_path, exist_ok=True)
+    os.makedirs(vis_path, exist_ok=True)
+
+    if save_config:
+        config_path = os.path.join(run_dir, "config.txt")
+        with open(config_path, "w", encoding="utf-8") as f:
+            f.write(f"timestamp: {timestamp}\n")
+            f.write(f"slurm_job_id: {job_id}\n")
+            for k, v in vars(args).items():
+                f.write(f"{k}: {v}\n")
+
+    return csv_path, vis_path
+
+
 def main():
     ap = ArgumentParser()
     ap.add_argument("--task", default="ISIC")
@@ -250,10 +291,13 @@ def main():
             "Hausdorff-Abstand gespeichert."
         )
     )
+    ap.add_argument("--outputPath", default="/scratch/tmp/s_jona03/outputs")
     args = ap.parse_args()
 
     device = "cuda" if (args.gpu and torch.cuda.is_available()) else "cpu"
     print(f"Device: {device}")
+
+    csv_path, vis_path = setup_experiment_dirs(args, save_config=True)
 
     # Gemeinsame Objekte
     vis = visualisation(args.learnSize, args.codeSize, args.inputSize)
@@ -352,7 +396,7 @@ def main():
             print(ep, k, sd[k].view(-1)[0].item()) #nur zum Debuggen
 
 
-            dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name, "task": task, "fold": fold, "epoch": ep, "saveExamples": saveExamples})
+            dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name, "task": task, "fold": fold, "epoch": ep, "saveExamples": saveExamples, "vis_path": vis_path})
             print(f"{model_name} | best_upto_{ep}: DICE={dice}  HAUS={haus} HAUS_MEDIAN={median}")
 
             rows.append({
@@ -366,13 +410,33 @@ def main():
                 "ckpt_path": ckpt_path
             })
 
-        out_csv = f"{args.task}_{model_name}_fold{args.fold}.csv"
+        out_csv = os.path.join(
+            csv_path,
+            f"{args.task}_{model_name}_fold{args.fold}.csv"
+        )
+
+        summary_csv = os.path.join(
+            csv_path,
+            f"{args.task}_{model_name}_all_folds.csv"
+        )
+
+        file_exists = os.path.exists(summary_csv)
+
+        with open(summary_csv, "a", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=rows[0].keys(), delimiter=";")
+
+            if not file_exists:
+                w.writeheader()
+
+            w.writerows(rows)
+
         with open(out_csv, "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=rows[0].keys(),delimiter=";")
             w.writeheader()
             w.writerows(rows)
 
         print(f"CSV geschrieben: {out_csv}")
+        print(f"Zur Gesamt-CSV hinzugefügt: {summary_csv}")
         return out_csv
 
     fold = int(args.fold)
