@@ -249,7 +249,7 @@ def setup_experiment_dirs(args, save_config=True):
     job_id = os.environ.get("SLURM_JOB_ID")
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     if job_id is None:
-        job_id = f"local_{timestamp}"
+        job_id = f"local"
     run_dir = os.path.join(base_dir, f"job{job_id}")
 
     csv_path = os.path.join(run_dir, "csv")
