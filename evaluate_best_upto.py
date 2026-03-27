@@ -1,3 +1,4 @@
+import fcntl
 import os
 import csv
 import torch
@@ -17,7 +18,6 @@ from visualisation.vis_hausdorff import export_hausdorff_examples
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import time
 from datetime import datetime
 
 print("CUDA_VISIBLE_DEVICES:", os.environ.get("CUDA_VISIBLE_DEVICES"))
@@ -249,7 +249,7 @@ def setup_experiment_dirs(args, save_config=True):
     job_id = os.environ.get("SLURM_JOB_ID")
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     if job_id is None:
-        job_id = f"local"
+        job_id = "local"
     run_dir = os.path.join(base_dir, f"job{job_id}")
 
     csv_path = os.path.join(run_dir, "csv")
@@ -408,6 +408,10 @@ def main():
                 "hausdorff_median": f"{median:.3f}".replace(".",","),
                 "ckpt_path": ckpt_path
             })
+        
+        if not rows:
+            print("[INFO] Keine gültigen Ergebnisse - überspringe CSV")
+            return
 
         out_csv = os.path.join(
             csv_path,
@@ -419,15 +423,24 @@ def main():
             f"{args.task}_{model_name}_all_folds.csv"
         )
 
-        file_exists = os.path.exists(summary_csv)
+        with open(summary_csv, "a+", newline="", encoding="utf-8") as f:
+            #makes sure that only thread is writing at the same time
+            fcntl.flock(f, fcntl.LOCK_EX)
 
-        with open(summary_csv, "a", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=rows[0].keys(), delimiter=";")
+            f.seek(0)
+            has_content = f.read(1) != ""
+            f.seek(0, os.SEEK_END)
 
-            if not file_exists:
-                w.writeheader()
+            writer = csv.DictWriter(f, fieldnames=rows[0].keys(), delimiter=";")
 
-            w.writerows(rows)
+            if not has_content:
+                writer.writeheader()
+
+            writer.writerows(rows)
+
+            f.flush()
+            os.fsync(f.fileno())
+            fcntl.flock(f, fcntl.LOCK_UN)
 
         with open(out_csv, "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=rows[0].keys(),delimiter=";")

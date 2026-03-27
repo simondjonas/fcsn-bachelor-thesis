@@ -51,7 +51,7 @@ def parse():
     parser.add_argument("--lossType", type=str, default="dice", help = "dice | lovasz")
     parser.add_argument("--fold", type=str, default = "0", help = " 0 | 1 | 2 | 3 | 4")
         
-    # hyprer parameter
+    # hyper parameter
     parser.add_argument("--inputSize", type=int, default=256)    
     parser.add_argument("--batchN", type=int, default=8)
     parser.add_argument("--epochN", type=int, default=2) #default von 350 auf 2 geaendert
