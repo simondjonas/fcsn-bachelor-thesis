@@ -392,8 +392,16 @@ class Padding(object):
 class GetFourierCoef(object):
     
     """
-    convert label (np.array(H,W)) to fourier coeffs np.array(K,Re,Im).
-    Now we assume the label image has been padded already.
+    Converts a binary segmentation mask (H, W) into a fixed-length Fourier representation 
+    of its contour. The Fourier coefficients are stored as an array of shape (2, K), 
+    where row 0 contains the real parts and row 1 the imaginary part. We assume the label 
+    image has been padded already.
+
+    The largest connected component is extracted first. Its contour is then normalized
+    with respect to the image center and image size, resampled to a fixed number of points,
+    and transformed into the Fourier domain. The complex Fourier coefficients are stored
+    as a real-valued array of shape (2, vec_len), where the first row contains the real
+    parts and the second row contains the imaginary parts.
     """
     
     def __init__(self, vec_len = 200):

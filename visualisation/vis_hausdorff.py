@@ -1,5 +1,5 @@
 # utils/vis_hausdorff.py
-
+#this code can be deleted. The function is now implemented in evaluate_best_upto.py
 import os
 import numpy as np
 
