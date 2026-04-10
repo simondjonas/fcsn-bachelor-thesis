@@ -21,6 +21,7 @@ from data.dataLoader import MakeDataLoader
 
 from model.FFTNet import FFTNet
 from model.FFTNet import FFTNet_DSNT
+from model.FFTNet import FFTNet_JSD
 from model.UNet import UNet
 from model.DeepLab import DeepLab 
 from model.NonLocal import NonLocal
@@ -47,7 +48,7 @@ def parse():
     # training related
     parser.add_argument("--task", type=str, default="ISIC", help = "PET | ISIC | PROSTATE | FETAL | RIM_CUP | RIM_DISC")
     parser.add_argument("--augType", type=str, default="aug0", help = "aug0 | aug1")
-    parser.add_argument("--model", type=str, default="TRANS", help = "FFTNet | FFTDSNTNet | UNet | DeepLab | NonLocal | TRANS " )
+    parser.add_argument("--model", type=str, default="TRANS", help = "FFTNet | FFTDSNTNet | UNet | DeepLab | NonLocal | TRANS | FFTJSDNet" )
     parser.add_argument("--lossType", type=str, default="dice", help = "dice | lovasz")
     parser.add_argument("--fold", type=str, default = "0", help = " 0 | 1 | 2 | 3 | 4")
         
@@ -70,6 +71,8 @@ def parse():
     
     config = first(parser.parse_known_args())
     
+    parser.add_argument("--no-coord", action="store_false", dest="coord")
+    parser.set_defaults(coord=True)
     # pick a gpu that has the largest space
     #os.environ["CUDA_DEVICE_ORDER"]    = "PCI_BUS_ID"
     #os.environ['CUDA_LAUNCH_BLOCKING'] = "3"
@@ -89,7 +92,14 @@ def parse():
         config.learnSize   = config.learnSize 
         config.codeSize    = 71
         config.cov         = 0.005
-        net = FFTNet_DSNT.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov)        
+        net = FFTNet_DSNT.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov)
+
+    if config.model == "FFTJSDNet":
+        
+        config.learnSize   = config.learnSize 
+        config.codeSize    = 71
+        config.cov         = 0.005
+        net = FFTNet_JSD.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov)     
         
     if config.model == "UNet":
         net = UNet.NETS(modelName = config.modelName, lossType = config.lossType)

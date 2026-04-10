@@ -13,7 +13,7 @@ from model.FFTNet import FFTNet_DSNT
 
 from scipy.spatial.distance import directed_hausdorff
 import numpy as np
-from visualisation.vis_hausdorff import export_hausdorff_examples
+#from visualisation.vis_hausdorff import export_hausdorff_examples
 
 import matplotlib
 matplotlib.use("Agg")
@@ -29,12 +29,56 @@ if torch.cuda.is_available():
 
 @torch.no_grad()
 def validStep(x, y, net):
+    """
+    Performs a forward pass of the network during evaluation without computing gradients.
+
+    This function mirrors the interface of the training step but skips loss computation.
+    It returns the raw logits of the network, which are later used for metric evaluation
+    (e.g., Dice score) in image space.
+
+    Args:
+        x: Input tensor (image batch)
+        y: Ground truth labels (unused here, kept for interface consistency)
+        net: Neural network model
+
+    Returns:
+        None: Placeholder for loss (not computed during evaluation)
+        outputs["logit"]: Raw network predictions (logits)
+    """
     outputs = net(x)
     #loss = net.getLoss(outputs, y)
     return None, outputs["logit"]
 
 
 def getMetric(pred, mask):
+    """
+    Computes segmentation evaluation metrics between a predicted mask and the ground truth.
+
+    This function calculates:
+    - Dice coefficient (overlap-based metric for binary segmentation)
+    - Hausdorff distance (boundary-based metric)
+
+    Implementation details:
+    - Dice is computed on flattened tensors using a numerically stable formulation.
+    - For Hausdorff distance, the coordinates of non-zero pixels in both prediction
+      and ground truth are extracted and compared using the directed Hausdorff distance.
+    - The final Hausdorff distance is the maximum of both directions (symmetric Hausdorff).
+
+    Edge cases:
+    - If both prediction and mask are empty, Hausdorff distance is defined as 0.
+    - If only one of them is empty, a large default value (image diagonal: 256 * sqrt(2))
+      is returned to penalize the mismatch.
+
+    Args:
+        pred: Predicted binary mask (tensor)
+        mask: Ground truth binary mask (tensor)
+
+    Returns:
+        dict: {
+            "dice": Dice coefficient (float),
+            "haus": Hausdorff distance (float)
+        }
+    """
     # Dice (binary)
     dice_score_fn = lambda pred, mask: torch.sum(pred[mask == 1]) * 2.0 / (torch.sum(pred) + torch.sum(mask) + 1e-8)
     dice = np.array(dice_score_fn(pred.view(-1), mask.view(-1)).detach().cpu())

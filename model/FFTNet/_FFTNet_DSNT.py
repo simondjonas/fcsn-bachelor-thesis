@@ -58,6 +58,8 @@ class NETS(nn.Module):
             "DResNet54"  : lambda : nn.Sequential(*list(DResNet54(pretrained=pretrained).children())[:-2]),
             "DResNet105" : lambda : nn.Sequential(*list(DResNet105(pretrained=pretrained).children())[:-2]),            
             "ResNet"     : lambda : nn.Sequential(*list(resnet50(pretrained=pretrained).children())[:-2]),
+            "ResNet50"   : lambda : nn.Sequential(*list(resnet50(pretrained=pretrained).children())[:-2]),
+            "ResNet34"   : lambda : nn.Sequential(*list(resnet34(pretrained=pretrained).children())[:-2]),
             "Vit"        : lambda : VisionTransformer(vitConfigs['ViT-L_16'], img_size = input_size)}
         
         self.encoder_name = encoder_name

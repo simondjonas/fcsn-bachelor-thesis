@@ -138,7 +138,7 @@ if __name__ == "__main__" :
     out = net(x)
     print(out['logit'].shape)
     
-    print(net.getLoss(logit, y))
+    #print(net.getLoss(logit, y))
     
     
     

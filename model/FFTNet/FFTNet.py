@@ -31,16 +31,20 @@ class NETS(nn.Module):
             "VGGNet"     : lambda : nn.Sequential(vgg16(pretrained=pretrained).features),
             "VGGNet_S"   : lambda : nn.Sequential(*get_children(vgg16(pretrained=pretrained).features)[:-10]),
             "VGGNet_VS"  : lambda : nn.Sequential(*get_children(vgg16(pretrained=pretrained).features)[:-15]),
-            "DResNet"  : lambda : nn.Sequential(*list(DResNet(pretrained=False).children())[:-2]),
+            "DResNet"    : lambda : nn.Sequential(*list(DResNet(pretrained=False).children())[:-2]),
             "ResNet"     : lambda : nn.Sequential(*list(resnet34(pretrained=pretrained).children())[:-2]),
+            "ResNet34"   : lambda : nn.Sequential(*list(resnet34(pretrained=pretrained).children())[:-2]),
             "Vit"        : lambda : VisionTransformer(vitConfigs['ViT-L_16'], img_size = input_size)}
         
         self.encoder_name = encoder_name
         self.input_size   = input_size
         self.learnSize    = learnSize
         self.coord = coord
+        if self.encoder_name not in blocks:
+            raise ValueError(f"Unknown encoder_name in FFTNet: {self.encoder_name}")
         self.blocks  = blocks[self.encoder_name]()
-        self.blocks = nn.Sequential(nn.Conv2d(5, 64, kernel_size=(11, 11), stride=(4, 4), padding=(2, 2)),
+        if(self.coord):
+            self.blocks = nn.Sequential(nn.Conv2d(5, 64, kernel_size=(11, 11), stride=(4, 4), padding=(2, 2)),
                                     *self.blocks[1:])
         self.z_shape = self.get_shape()
         self.addCoords = AddCoords()
@@ -61,7 +65,10 @@ class NETS(nn.Module):
         
         with torch.no_grad():
 
-            X = torch.Tensor(1,5,self.input_size,self.input_size)
+            if self.coord:
+                X = torch.Tensor(1,5,self.input_size,self.input_size)
+            else:
+                X = torch.Tensor(1,3,self.input_size,self.input_size)
             
             if self.encoder_name == "Vit":
                 hiddenSize = first(self.blocks(X))
