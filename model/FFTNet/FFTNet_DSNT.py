@@ -9,7 +9,7 @@ import torch.nn.functional as F
 
 from torchvision.models import alexnet, vgg16, resnet34, resnet50
 
-from FFTNet import shift_invariant_fourier_loss
+from .FFTNet import shift_invariant_fourier_loss
 
 try:
     from .ViT import VisionTransformer, CONFIGS as vitConfigs
