@@ -34,6 +34,7 @@ class NETS(nn.Module):
             "DResNet"  : lambda : nn.Sequential(*list(DResNet(pretrained=False).children())[:-2]),
             "ResNet"     : lambda : nn.Sequential(*list(resnet34(pretrained=pretrained).children())[:-2]),
             "ResNet34"   : lambda : nn.Sequential(*list(resnet34(pretrained=pretrained).children())[:-2]),
+            "ResNet50"   : lambda : nn.Sequential(*list(resnet50(pretrained=pretrained).children())[:-2]),
             "Vit"        : lambda : VisionTransformer(vitConfigs['ViT-L_16'], img_size = input_size)}
         
         self.encoder_name = encoder_name
@@ -43,8 +44,9 @@ class NETS(nn.Module):
         if self.encoder_name not in blocks:
             raise ValueError(f"Unknown encoder_name in FFTJSDNet: {self.encoder_name}")
         self.blocks  = blocks[self.encoder_name]()
-        self.blocks = nn.Sequential(nn.Conv2d(5, 64, kernel_size=(11, 11), stride=(4, 4), padding=(2, 2)),
-                                    *self.blocks[1:])
+        if(self.coord):
+            self.blocks = nn.Sequential(nn.Conv2d(5, 64, kernel_size=(11, 11), stride=(4, 4), padding=(2, 2)),
+                                        *self.blocks[1:])
         self.z_shape = self.get_shape()
         self.addCoords = AddCoords()
         self.ZConv = nn.Sequential(nn.Conv2d(self.z_shape[0], 10 * self.learnSize, 1),
@@ -64,7 +66,10 @@ class NETS(nn.Module):
         
         with torch.no_grad():
 
-            X = torch.Tensor(1,5,self.input_size,self.input_size)
+            if self.coord:
+                X = torch.Tensor(1,5,self.input_size,self.input_size)
+            else:
+                X = torch.Tensor(1,3,self.input_size,self.input_size)
             
             if self.encoder_name == "Vit":
                 hiddenSize = first(self.blocks(X))
