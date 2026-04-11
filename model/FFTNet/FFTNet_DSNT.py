@@ -9,6 +9,8 @@ import torch.nn.functional as F
 
 from torchvision.models import alexnet, vgg16, resnet34, resnet50
 
+from FFTNet import shift_invariant_fourier_loss
+
 try:
     from .ViT import VisionTransformer, CONFIGS as vitConfigs
     from .backbone.drn import drn_d_54 as DResNet54
@@ -31,7 +33,11 @@ class NETS(nn.Module):
     '''    
     Note: FFTs used in this branch has norm='ortho'
     '''
-    def __init__(self, encoder_name, input_size, learnSize, coord = True, pretrained = False, dev='cuda', cov=0.003):
+    def __init__(self, encoder_name, input_size, learnSize,
+                 coord = True,
+                 pretrained = False,
+                 dev='cuda',
+                 cov=0.003):
        
         super(NETS, self).__init__()
        
@@ -47,6 +53,8 @@ class NETS(nn.Module):
             "DResNet54"  : lambda : nn.Sequential(*list(DResNet54(pretrained=pretrained).children())[:-2]),
             "DResNet105" : lambda : nn.Sequential(*list(DResNet105(pretrained=pretrained).children())[:-2]),            
             "ResNet"     : lambda : nn.Sequential(*list(resnet50(pretrained=pretrained).children())[:-2]),
+            "ResNet50"   : lambda : nn.Sequential(*list(resnet50(pretrained=pretrained).children())[:-2]),
+            "ResNet34"   : lambda : nn.Sequential(*list(resnet34(pretrained=pretrained).children())[:-2]),
             "Vit"        : lambda : VisionTransformer(vitConfigs['ViT-L_16'], img_size = input_size)}
         
         self.encoder_name = encoder_name
@@ -54,6 +62,8 @@ class NETS(nn.Module):
         self.learnSize    = learnSize
         self.coord        = coord
         self.addCoords    = AddCoords()
+        if self.encoder_name not in blocks:
+            raise ValueError(f"Unknown encoder_name in FFTDSNTNet: {self.encoder_name}")
         self.blocks       = blocks[self.encoder_name]()
         self.cov          = cov
         
@@ -138,12 +148,18 @@ class NETS(nn.Module):
 
         # First calculate loss
         # We only learn low freqeuncies of 'y' (label).
-        W, O = self.learnSize // 2, self.learnSize % 2
-        y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
+        #W, O = self.learnSize // 2, self.learnSize % 2
+        #y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
         
-        weights = get_weight(y_low)
+        #weights = get_weight(y_low)
     
-        loss1 = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+        #loss1 = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+        loss1 = shift_invariant_fourier_loss(
+        y_full=y,
+        logit=logit,
+        learnSize=self.learnSize,
+        max_shifts=None
+        )
         
         # Second calculate JS Divergence regularization
         target_dist = self.get_targetDist(p, num_points=self.hm_outSize, cov=self.cov)
