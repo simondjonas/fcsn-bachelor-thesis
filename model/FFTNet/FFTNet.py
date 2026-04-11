@@ -34,6 +34,7 @@ class NETS(nn.Module):
             "DResNet"    : lambda : nn.Sequential(*list(DResNet(pretrained=False).children())[:-2]),
             "ResNet"     : lambda : nn.Sequential(*list(resnet34(pretrained=pretrained).children())[:-2]),
             "ResNet34"   : lambda : nn.Sequential(*list(resnet34(pretrained=pretrained).children())[:-2]),
+            "ResNet50"   : lambda : nn.Sequential(*list(resnet50(pretrained=pretrained).children())[:-2]),
             "Vit"        : lambda : VisionTransformer(vitConfigs['ViT-L_16'], img_size = input_size)}
         
         self.encoder_name = encoder_name
@@ -45,7 +46,7 @@ class NETS(nn.Module):
         self.blocks  = blocks[self.encoder_name]()
         if(self.coord):
             self.blocks = nn.Sequential(nn.Conv2d(5, 64, kernel_size=(11, 11), stride=(4, 4), padding=(2, 2)),
-                                    *self.blocks[1:])
+                                        *self.blocks[1:])
         self.z_shape = self.get_shape()
         self.addCoords = AddCoords()
         self.ZConv = nn.Sequential(nn.Conv2d(self.z_shape[0], 10 * self.learnSize, 1),
