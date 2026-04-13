@@ -312,7 +312,7 @@ def setup_experiment_dirs(args, save_config=True):
 
     if save_config:
         config_path = os.path.join(run_dir, "config.txt")
-        with open(config_path, "w", encoding="utf-8") as f:
+        with open(config_path, "a", encoding="utf-8") as f:
             f.write(f"timestamp: {timestamp}\n")
             f.write(f"slurm_job_id: {job_id}\n")
             for k, v in vars(args).items():
@@ -343,6 +343,18 @@ def main():
         )
     )
     ap.add_argument("--outputPath", default="/scratch/tmp/s_jona03/outputs")
+    ap.add_argument(
+    "--no-coord",
+    action="store_false",
+    dest="coord",
+    help="Disable coordinate channels. By default, the network uses CoordConv-style inputs "
+         "by augmenting the image with normalized x and y coordinate channels (resulting in 5 input channels). "
+         "Using this flag indicates that the evaluated net has a standard 3-channel input without explicit spatial information. "
+         "This flag does not change the evaluation. It's only purpose is to present this information in config.txt"
+         "This option is only applicable to FFTNet, FFTDSNTNet, and FFTJSDNet. "
+         "All other networks do not use coordinate channels by default."
+    )
+    ap.set_defaults(coord=True)
     args = ap.parse_args()
 
     device = "cuda" if (args.gpu and torch.cuda.is_available()) else "cpu"

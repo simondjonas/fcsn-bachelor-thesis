@@ -68,11 +68,21 @@ def parse():
     parser.add_argument("--learnSize", type=int, default=21)
     parser.add_argument("--encoderName", type=str, default="ResNet")
     parser.add_argument("--modelName", type=str, default="standard")
+
+    parser.add_argument(
+    "--no-coord",
+    action="store_false",
+    dest="coord",
+    help="Disable coordinate channels. By default, the network uses CoordConv-style inputs "
+         "by augmenting the image with normalized x and y coordinate channels (resulting in 5 input channels). "
+         "Using this flag switches to standard 3-channel input without explicit spatial information. "
+         "This option is only applicable to FFTNet, FFTDSNTNet, and FFTJSDNet. "
+         "All other networks do not use coordinate channels by default."
+    )
+    parser.set_defaults(coord=True)
     
     config = first(parser.parse_known_args())
     
-    parser.add_argument("--no-coord", action="store_false", dest="coord")
-    parser.set_defaults(coord=True)
     # pick a gpu that has the largest space
     #os.environ["CUDA_DEVICE_ORDER"]    = "PCI_BUS_ID"
     #os.environ['CUDA_LAUNCH_BLOCKING'] = "3"
@@ -85,21 +95,21 @@ def parse():
         
         config.learnSize   = config.learnSize 
         config.codeSize    = 71
-        net = FFTNet.NETS(config.encoderName, config.inputSize, config.learnSize)
+        net = FFTNet.NETS(config.encoderName, config.inputSize, config.learnSize, coord=config.coord)
 
     if config.model == "FFTDSNTNet":
         
         config.learnSize   = config.learnSize 
         config.codeSize    = 71
         config.cov         = 0.005
-        net = FFTNet_DSNT.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov)
+        net = FFTNet_DSNT.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov, coord=config.coord)
 
     if config.model == "FFTJSDNet":
         
         config.learnSize   = config.learnSize 
         config.codeSize    = 71
         config.cov         = 0.005
-        net = FFTNet_JSD.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov)     
+        net = FFTNet_JSD.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov, coord=config.coord)     
         
     if config.model == "UNet":
         net = UNet.NETS(modelName = config.modelName, lossType = config.lossType)
@@ -212,8 +222,8 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
         
         ######################################################
 
-        savePath = os.path.join(f"{config.visPath}/{config.task}/{config.model}", 'epoch_' + str(e))
-        os.makedirs(os.path.join(savePath,'valid'), exist_ok=True)
+        #savePath = os.path.join(f"{config.visPath}/{config.task}/{config.model}", 'epoch_' + str(e))
+        #os.makedirs(os.path.join(savePath,'valid'), exist_ok=True)
 
         # valid
         ######################################################
