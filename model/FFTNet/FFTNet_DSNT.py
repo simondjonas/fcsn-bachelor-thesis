@@ -201,14 +201,15 @@ class NETS(nn.Module):
     
     def initialize_Scale(self, dataLoader):
         
-        self.DSNT_Scale = torch.zeros_like(self.DSNT_Scale, device='cpu')
+        target_device = self.DSNT_Scale.device
+        scale = torch.zeros_like(self.DSNT_Scale, device='cpu')
         for imgs,labels,names in dataLoader:
             cropped_labels = cropFFT(labels, self.learnSize)
             cropped_labels = cropped_labels.reshape(-1,cropped_labels.shape[-1])
-            self.DSNT_Scale = torch.maximum(cropped_labels.abs().max(dim=0)[0], self.DSNT_Scale)
+            scale = torch.maximum(cropped_labels.abs().max(dim=0)[0], scale)
 
-        self.DSNT_Scale = 1.2*self.DSNT_Scale
-        self.DSNT_Scale = self.DSNT_Scale.to(self.dev)
+        scale = 1.2*scale
+        self.DSNT_Scale.copy_(scale.to(target_device))
 
 def cropFFT(y, learnSize):
     W, O = learnSize // 2, learnSize % 2

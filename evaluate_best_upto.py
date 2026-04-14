@@ -395,6 +395,7 @@ def main():
         if model_name == "FFTDSNTNet":
             temp_loader = build_valid_loader(args.dataPath, args.task, args.inputSize, args.fold, args.codeSize, args.cpuN)
             net.initialize_Scale(temp_loader)
+            print("Device von DSNT_Scale:"+net.DSNT_Scale.device)#debug
 
         ckpt_dir = f"{args.ckptRoot}/{args.task}/{model_name}/{args.encoderName}_{args.learnSize}/{args.fold}"
         print(f"\n=== {model_name} ===")
