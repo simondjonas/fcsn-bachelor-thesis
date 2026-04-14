@@ -45,6 +45,10 @@ def validStep(x, y, net):
         None: Placeholder for loss (not computed during evaluation)
         outputs["logit"]: Raw network predictions (logits)
     """
+    print(f"net device: {next(net.parameters()).device}")#debug
+    print(f"DSNT_Scale device: {net.DSNT_Scale.device}")#debug
+    print(f"x device: {net.x.device}")#debug
+    print(f"pos device: {net.pos.device}")#debug
     outputs = net(x)
     #loss = net.getLoss(outputs, y)
     return None, outputs["logit"]
@@ -395,7 +399,7 @@ def main():
         if model_name == "FFTDSNTNet":
             temp_loader = build_valid_loader(args.dataPath, args.task, args.inputSize, args.fold, args.codeSize, args.cpuN)
             net.initialize_Scale(temp_loader)
-            print("Device von DSNT_Scale:"+net.DSNT_Scale.device)#debug
+            print("Device von DSNT_Scale:", net.DSNT_Scale.device)#debug
 
         ckpt_dir = f"{args.ckptRoot}/{args.task}/{model_name}/{args.encoderName}_{args.learnSize}/{args.fold}"
         print(f"\n=== {model_name} ===")
