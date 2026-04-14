@@ -100,9 +100,9 @@ class NETS(nn.Module):
         #self.DSNT_Scale = self.DSNT_Scale.to(self.dev)
         #self.x = self.x.to(self.dev)
 
-        self.register_buffer("x", x_lin)
-        self.register_buffer("pos", pos)
-        self.register_buffer("DSNT_Scale", DSNT_Scale)
+        self.register_buffer("x", x_lin, persistent=False)
+        self.register_buffer("pos", pos, persistent=False)
+        self.register_buffer("DSNT_Scale", DSNT_Scale, persistent=False)
         
     def get_shape(self):
         
