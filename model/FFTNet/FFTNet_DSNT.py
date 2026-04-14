@@ -84,20 +84,25 @@ class NETS(nn.Module):
         self.hm_outSize = (m-1)*self.upsample_kernelSize//2+self.upsample_kernelSize
         self.upsample = torch.nn.ConvTranspose2d(c,learnSize,self.upsample_kernelSize,
                                                   stride=self.upsample_kernelSize//2)
-        self.DSNT_Scale = torch.ones(learnSize)
-        self.DSNT_Scale[1:learnSize//2+1] = 2*(torch.pi)/torch.arange(1,learnSize//2+1)
-        self.DSNT_Scale[learnSize//2+1: ] = 2*(torch.pi)/(learnSize//2+1-torch.arange(1,learnSize//2+1))
-        self.DSNT_Scale[0] = 4
+        DSNT_Scale = torch.ones(learnSize)
+        DSNT_Scale[1:learnSize//2+1] = 2*(torch.pi)/torch.arange(1,learnSize//2+1)
+        DSNT_Scale[learnSize//2+1: ] = 2*(torch.pi)/(learnSize//2+1-torch.arange(1,learnSize//2+1))
+        DSNT_Scale[0] = 4
         self.KLDiv = torch.nn.KLDivLoss(reduction='batchmean')
 
         y,x = torch.meshgrid(torch.linspace(-1,1,self.hm_outSize),
-                             torch.linspace(-1,1,self.hm_outSize))
-        self.pos = torch.dstack((x,y))
-        self.x = torch.linspace(-1,1,self.hm_outSize)
+                             torch.linspace(-1,1,self.hm_outSize),
+                             indexing="ij" )
+        pos = torch.dstack((x,y))
+        x_lin = torch.linspace(-1,1,self.hm_outSize)
         self.dev = dev
-        self.pos = self.pos.to(self.dev)
-        self.DSNT_Scale = self.DSNT_Scale.to(self.dev)
-        self.x = self.x.to(self.dev)
+        #self.pos = self.pos.to(self.dev)
+        #self.DSNT_Scale = self.DSNT_Scale.to(self.dev)
+        #self.x = self.x.to(self.dev)
+
+        self.register_buffer("x", x_lin)
+        self.register_buffer("pos", pos)
+        self.register_buffer("DSNT_Scale", DSNT_Scale)
         
     def get_shape(self):
         
