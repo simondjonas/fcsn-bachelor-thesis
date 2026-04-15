@@ -173,6 +173,35 @@ class NETS(nn.Module):
         JS_Div = self.KLDiv(torch.log(hm+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2+\
                  self.KLDiv(torch.log(target_dist+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2
         
+        debug = True
+        if debug:
+            print("=== getLoss DEBUG ===")
+            print("hm shape:", hm.shape)
+            print("logit shape:", logit.shape)
+            print("y shape:", y.shape)
+            print(f"loss1 = {loss1.item():.6f}")
+            print(f"JS_Div = {JS_Div.item():.6f}")
+            print(f"total = {(loss1 + lamb * JS_Div).item():.6f}")
+
+            # self-consistency test:
+            # if prediction equals extracted low frequencies from y,
+            # the shift-invariant loss should be close to 0
+            W = self.learnSize // 2
+            extra = self.learnSize % 2
+            y_low = torch.cat((y[:, :, 0:W + extra], y[:, :, -W:]), dim=-1)
+
+            perfect_loss = shift_invariant_fourier_loss(
+                y_full=y,
+                logit=y_low,
+                learnSize=self.learnSize,
+                max_shifts=None
+            )
+            print(f"perfect self-consistency loss = {perfect_loss.item():.6f}")
+
+            print("logit min/max:", logit.min().item(), logit.max().item())
+            print("y min/max:", y.min().item(), y.max().item())
+            print("=====================")
+        
         return loss1 + lamb*JS_Div
     
     def DSNT(self, hm):
