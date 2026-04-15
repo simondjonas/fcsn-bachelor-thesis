@@ -153,12 +153,12 @@ class NETS(nn.Module):
 
         # First calculate loss
         # We only learn low freqeuncies of 'y' (label).
-        #W, O = self.learnSize // 2, self.learnSize % 2
-        #y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
+        W, O = self.learnSize // 2, self.learnSize % 2
+        y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
         
-        #weights = get_weight(y_low)
+        weights = get_weight(y_low)
     
-        #loss1 = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+        loss1_old = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
         loss1 = shift_invariant_fourier_loss(
         y_full=y,
         logit=logit,
@@ -180,6 +180,7 @@ class NETS(nn.Module):
             print("logit shape:", logit.shape)
             print("y shape:", y.shape)
             print(f"loss1 = {loss1.item():.6f}")
+            print(f"loss1_old = {loss1_old.item():.6f}")
             print(f"JS_Div = {JS_Div.item():.6f}")
             print(f"total = {(loss1 + lamb * JS_Div).item():.6f}")
 
