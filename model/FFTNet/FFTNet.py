@@ -190,9 +190,6 @@ def shift_invariant_fourier_loss(y_full, logit, learnSize, max_shifts=None):
     else:
         shifts = torch.linspace(0, N_full - 1, steps=max_shifts, device=device, dtype=dtype)
         shifts = torch.round(shifts).unique()
-    
-    #for debug reasons we temporarily include the following line
-    shifts = torch.tensor([0], device=device, dtype=dtype)
 
     # phase factors for all shifts and all frequencies
     # shape: (S,L)

@@ -189,14 +189,16 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
     bestValidDice, bestValidHaus = 0, np.inf
     bestDiceEpoch, bestHausEpoch = 0, 0
     net.train()
-    freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
+    if(config.model == "FFNet"):
+        freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
     for i,e in enumerate(range(config.epochN)):
         
         # train 
         ######################################################
         lossTrain = 0
         net.train()
-        freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
+        if(config.model == "FFNet"):
+            freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
         step = 0 #only for debugging
         for (x, y, _) in tqdm(trainDataLoader):
             x = x.to(device, dtype=torch.float32)
@@ -347,7 +349,8 @@ if __name__ == "__main__" :
     print("Using device:", device)
 
     net = net.to(device)
-    reset_encoder_batchnorm(net) #to prevent blocks.1.running_var to become infinity
+    if(config.model == "FFTNet"):
+        reset_encoder_batchnorm(net) #to prevent blocks.1.running_var to become infinity
 
     # optmizer
     ###################################################    
