@@ -9,6 +9,8 @@ import torch.nn.functional as F
 
 from torchvision.models import alexnet, vgg16, resnet34, resnet50
 
+from .FFTNet import shift_invariant_fourier_loss
+
 try:
     from .ViT import VisionTransformer, CONFIGS as vitConfigs
     from .backbone.drn import drn_d_54 as DResNet54
@@ -31,7 +33,11 @@ class NETS(nn.Module):
     '''    
     Note: FFTs used in this branch has norm='ortho'
     '''
-    def __init__(self, encoder_name, input_size, learnSize, coord = True, pretrained = False, dev='cuda', cov=0.003):
+    def __init__(self, encoder_name, input_size, learnSize,
+                 coord = True,
+                 pretrained = False,
+                 dev='cuda',
+                 cov=0.003):
        
         super(NETS, self).__init__()
        
@@ -47,6 +53,8 @@ class NETS(nn.Module):
             "DResNet54"  : lambda : nn.Sequential(*list(DResNet54(pretrained=pretrained).children())[:-2]),
             "DResNet105" : lambda : nn.Sequential(*list(DResNet105(pretrained=pretrained).children())[:-2]),            
             "ResNet"     : lambda : nn.Sequential(*list(resnet50(pretrained=pretrained).children())[:-2]),
+            "ResNet50"   : lambda : nn.Sequential(*list(resnet50(pretrained=pretrained).children())[:-2]),
+            "ResNet34"   : lambda : nn.Sequential(*list(resnet34(pretrained=pretrained).children())[:-2]),
             "Vit"        : lambda : VisionTransformer(vitConfigs['ViT-L_16'], img_size = input_size)}
         
         self.encoder_name = encoder_name
@@ -54,6 +62,8 @@ class NETS(nn.Module):
         self.learnSize    = learnSize
         self.coord        = coord
         self.addCoords    = AddCoords()
+        if self.encoder_name not in blocks:
+            raise ValueError(f"Unknown encoder_name in FFTDSNTNet: {self.encoder_name}")
         self.blocks       = blocks[self.encoder_name]()
         self.cov          = cov
         
@@ -74,20 +84,25 @@ class NETS(nn.Module):
         self.hm_outSize = (m-1)*self.upsample_kernelSize//2+self.upsample_kernelSize
         self.upsample = torch.nn.ConvTranspose2d(c,learnSize,self.upsample_kernelSize,
                                                   stride=self.upsample_kernelSize//2)
-        self.DSNT_Scale = torch.ones(learnSize)
-        self.DSNT_Scale[1:learnSize//2+1] = 2*(torch.pi)/torch.arange(1,learnSize//2+1)
-        self.DSNT_Scale[learnSize//2+1: ] = 2*(torch.pi)/(learnSize//2+1-torch.arange(1,learnSize//2+1))
-        self.DSNT_Scale[0] = 4
+        DSNT_Scale = torch.ones(learnSize)
+        DSNT_Scale[1:learnSize//2+1] = 2*(torch.pi)/torch.arange(1,learnSize//2+1)
+        DSNT_Scale[learnSize//2+1: ] = 2*(torch.pi)/(learnSize//2+1-torch.arange(1,learnSize//2+1))
+        DSNT_Scale[0] = 4
         self.KLDiv = torch.nn.KLDivLoss(reduction='batchmean')
 
         y,x = torch.meshgrid(torch.linspace(-1,1,self.hm_outSize),
-                             torch.linspace(-1,1,self.hm_outSize))
-        self.pos = torch.dstack((x,y))
-        self.x = torch.linspace(-1,1,self.hm_outSize)
+                             torch.linspace(-1,1,self.hm_outSize),
+                             indexing="ij" )
+        pos = torch.dstack((x,y))
+        x_lin = torch.linspace(-1,1,self.hm_outSize)
         self.dev = dev
-        self.pos = self.pos.to(self.dev)
-        self.DSNT_Scale = self.DSNT_Scale.to(self.dev)
-        self.x = self.x.to(self.dev)
+        #self.pos = self.pos.to(self.dev)
+        #self.DSNT_Scale = self.DSNT_Scale.to(self.dev)
+        #self.x = self.x.to(self.dev)
+
+        self.register_buffer("x", x_lin, persistent=False)
+        self.register_buffer("pos", pos, persistent=False)
+        self.register_buffer("DSNT_Scale", DSNT_Scale, persistent=False)
         
     def get_shape(self):
         
@@ -143,7 +158,13 @@ class NETS(nn.Module):
         
         weights = get_weight(y_low)
     
-        loss1 = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+        loss1_old = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+        loss1 = shift_invariant_fourier_loss(
+        y_full=y,
+        logit=logit,
+        learnSize=self.learnSize,
+        max_shifts=None
+        )
         
         # Second calculate JS Divergence regularization
         target_dist = self.get_targetDist(p, num_points=self.hm_outSize, cov=self.cov)
@@ -151,6 +172,36 @@ class NETS(nn.Module):
         m = (target_dist+hm+1e-8)/2
         JS_Div = self.KLDiv(torch.log(hm+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2+\
                  self.KLDiv(torch.log(target_dist+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2
+        
+        debug = True
+        if debug:
+            print("=== getLoss DEBUG ===")
+            print("hm shape:", hm.shape)
+            print("logit shape:", logit.shape)
+            print("y shape:", y.shape)
+            print(f"loss1 = {loss1.item():.6f}")
+            print(f"loss1_old = {loss1_old.item():.6f}")
+            print(f"JS_Div = {JS_Div.item():.6f}")
+            print(f"total = {(loss1 + lamb * JS_Div).item():.6f}")
+
+            # self-consistency test:
+            # if prediction equals extracted low frequencies from y,
+            # the shift-invariant loss should be close to 0
+            W = self.learnSize // 2
+            extra = self.learnSize % 2
+            y_low = torch.cat((y[:, :, 0:W + extra], y[:, :, -W:]), dim=-1)
+
+            perfect_loss = shift_invariant_fourier_loss(
+                y_full=y,
+                logit=y_low,
+                learnSize=self.learnSize,
+                max_shifts=None
+            )
+            print(f"perfect self-consistency loss = {perfect_loss.item():.6f}")
+
+            print("logit min/max:", logit.min().item(), logit.max().item())
+            print("y min/max:", y.min().item(), y.max().item())
+            print("=====================")
         
         return loss1 + lamb*JS_Div
     
@@ -180,14 +231,15 @@ class NETS(nn.Module):
     
     def initialize_Scale(self, dataLoader):
         
-        self.DSNT_Scale = torch.zeros_like(self.DSNT_Scale, device='cpu')
+        target_device = self.DSNT_Scale.device
+        scale = torch.zeros_like(self.DSNT_Scale, device='cpu')
         for imgs,labels,names in dataLoader:
             cropped_labels = cropFFT(labels, self.learnSize)
             cropped_labels = cropped_labels.reshape(-1,cropped_labels.shape[-1])
-            self.DSNT_Scale = torch.maximum(cropped_labels.abs().max(dim=0)[0], self.DSNT_Scale)
+            scale = torch.maximum(cropped_labels.abs().max(dim=0)[0], scale)
 
-        self.DSNT_Scale = 1.2*self.DSNT_Scale
-        self.DSNT_Scale = self.DSNT_Scale.to(self.dev)
+        scale = 1.2*scale
+        self.DSNT_Scale.copy_(scale.to(target_device))
 
 def cropFFT(y, learnSize):
     W, O = learnSize // 2, learnSize % 2
