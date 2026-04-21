@@ -24,8 +24,6 @@ except:
     from backbone.drn import drn_d_105 as DResNet105
     from coordConv import AddCoords
 
-from scipy.stats import multivariate_normal
-
     
 class NETS(nn.Module):
     '''    

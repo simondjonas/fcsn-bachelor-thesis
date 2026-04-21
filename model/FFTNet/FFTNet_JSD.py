@@ -1,5 +1,4 @@
 import torch
-import numpy as np
 
 from toolz         import *
 from toolz.curried import *
@@ -9,7 +8,7 @@ import torch.nn.functional as F
 
 from torchvision.models import alexnet, vgg16, resnet34, resnet50
 
-from .FFTNet import shift_invariant_fourier_loss
+from .common_functions import DSNT, get_targetDist, shift_invariant_fourier_loss
 
 try:
     from .ViT import VisionTransformer, CONFIGS as vitConfigs
@@ -126,7 +125,7 @@ class NETS(nn.Module):
         y = self.upsample(z)
         b, c, h, w = y.shape
         hm = F.softmax(y.reshape(b, c, h * w), dim=2).reshape(b, c, h, w)
-        p = self.DSNT(hm)
+        p = DSNT(hm, self.x)
        
         return {
             "logit": logit,
@@ -148,7 +147,7 @@ class NETS(nn.Module):
         max_shifts=None
         )
 
-        target_dist = self.get_targetDist(p, num_points=self.hm_outSize, cov=self.cov)
+        target_dist = get_targetDist(p, self.pos, num_points=self.hm_outSize, cov=self.cov)
         b, c, h, w = hm.shape
         m = (target_dist + hm + 1e-8) / 2
 
@@ -158,43 +157,6 @@ class NETS(nn.Module):
         )
         
         return loss + lamb * js_div
-    
-def get_weight(y_low):
-    # y_low is the label (type: torch tensor) containing low frequencies of FFT coefs.
-    # y_low has shape: Batch*2*learnSize
-    m = y_low.shape[-1]
-    max_values = y_low.view(-1,m).max(dim=0)[0]
-    min_values = y_low.view(-1,m).min(dim=0)[0]
-
-    # We clamp the weight at 10 to prevent extremely large weight values
-    weight = torch.minimum(1+1/(max_values-min_values+1e-5), torch.tensor(10))
-
-    return weight
-
-def l1_weighted(y, y_pred, weight):
-    return ((y-y_pred).abs() * weight).mean()
-
-def l2_weighted(y, y_pred, weight):
-    return ((y-y_pred)**2 * weight).mean()
-
-def DSNT(self, hm):
-        x_coord = torch.matmul(hm,self.x).sum(dim=-1)
-        y_coord = torch.matmul(self.x,hm).sum(dim=-1)
-        p = torch.cat((x_coord.unsqueeze(1),y_coord.unsqueeze(1)),dim=1)
-        return p
-
-def get_targetDist(self, means, num_points=256, cov=0.003):
-        means = means.clone()
-        means = means.permute(0,2,1)
-        b,l,_ = means.shape
-        means = means.reshape(b,l,1,1,2)    
-        dist = self.pos-means
-        tmp = -0.5*dist**2/cov
-        tmp = tmp.sum(dim=-1)
-        rv = torch.exp(tmp)
-        rv_sums = rv.reshape(-1, num_points**2).sum(dim=-1).reshape(b,l,1,1)
-        rv = rv/(rv_sums+1e-8)
-        return rv
             
 def get_children(model):
         
