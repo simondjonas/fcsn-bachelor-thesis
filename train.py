@@ -1,21 +1,14 @@
-from matplotlib import pyplot as plt
-
 import os
 from tqdm import tqdm
-import warnings
-warnings.filterwarnings('ignore')
+#import warnings
 
 from argparse import ArgumentParser
-from easydict import EasyDict
-from glob import glob
 
 from toolz import *
 from toolz.curried import *
-from itertools import islice
 
 import numpy as np
 import torch
-import torch.nn.functional as F
 
 from data.dataLoader import MakeDataLoader
 
@@ -28,11 +21,9 @@ from model.NonLocal import NonLocal
 from model.TRANS import TRANS 
 
 from utils import GET_OPTIMIZER
-#from torchmetrics.functional import dice_score #unused import
 
 from visualisation.Visualization import visualisation
-
-from scipy.spatial.distance import directed_hausdorff
+#warnings.filterwarnings('ignore')
 #device decides wether the computation is run on gpu or cpu. Computation is run on gpu if available.
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 

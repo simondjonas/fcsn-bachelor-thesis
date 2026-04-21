@@ -1,15 +1,13 @@
 import torch
-import numpy as np
 
 from toolz         import *
 from toolz.curried import *
 
 import torch.nn as nn
-import torch.nn.functional as F
 
 from torchvision.models import alexnet, vgg16, resnet34, resnet50
 
-from .common_functions import DSNT, get_targetDist, shift_invariant_fourier_loss
+from .common_functions import DSNT, get_targetDist, shift_invariant_fourier_loss, get_weight
 
 try:
     from .ViT import VisionTransformer, CONFIGS as vitConfigs
@@ -226,18 +224,6 @@ def cropFFT(y, learnSize):
     W, O = learnSize // 2, learnSize % 2
     y_low = torch.cat((y[...,0:W+O], y[...,-W:]), dim = -1)
     return y_low
-
-def get_weight(y_low):
-    # y_low is the label (type: torch tensor) containing low frequencies of FFT coefs.
-    # y_low has shape: Batch*2*learnSize
-    m = y_low.shape[-1]
-    max_values = y_low.view(-1,m).max(dim=0)[0]
-    min_values = y_low.view(-1,m).min(dim=0)[0]
-
-    # We clamp the weight at 10 to prevent extremely large weight values
-    weight = torch.minimum(1+1/(max_values-min_values+1e-5), torch.tensor(10))
-
-    return weight
 
 def l1_weighted(y, y_pred, weight):
     return ((y-y_pred).abs() * weight).mean()

@@ -1,11 +1,9 @@
 import torch
-import numpy as np
 
 from toolz         import *
 from toolz.curried import *
 
 import torch.nn as nn
-import torch.nn.functional as F
 
 from torchvision.models import alexnet, vgg16, resnet34, resnet50
 
