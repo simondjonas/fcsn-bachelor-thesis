@@ -9,7 +9,7 @@ import torch.nn.functional as F
 
 from torchvision.models import alexnet, vgg16, resnet34, resnet50
 
-from .FFTNet import shift_invariant_fourier_loss
+from .common_functions import DSNT, get_targetDist, shift_invariant_fourier_loss
 
 try:
     from .ViT import VisionTransformer, CONFIGS as vitConfigs
@@ -142,7 +142,7 @@ class NETS(nn.Module):
         y = self.upsample(z) # heatmap predictions, with size Batch*learnSize*input_Size*input_Size
         b,c,h,w = y.shape
         hm = torch.nn.functional.softmax(y.reshape(b,c,h*w),dim=2).reshape(b,c,h,w)
-        p = self.DSNT(hm)
+        p = DSNT(hm, self.x)
         logit = p*self.DSNT_Scale.tile((2,1))
        
         return {"logit" : logit, "hm" : hm, 'centres' : p, "embeded" : z}
@@ -167,13 +167,13 @@ class NETS(nn.Module):
         )
         
         # Second calculate JS Divergence regularization
-        target_dist = self.get_targetDist(p, num_points=self.hm_outSize, cov=self.cov)
+        target_dist = get_targetDist(p, self.pos, num_points=self.hm_outSize, cov=self.cov)
         b,c,h,w = hm.shape
         m = (target_dist+hm+1e-8)/2
         JS_Div = self.KLDiv(torch.log(hm+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2+\
                  self.KLDiv(torch.log(target_dist+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2
         
-        debug = True
+        debug = False
         if debug:
             print("=== getLoss DEBUG ===")
             print("hm shape:", hm.shape)
@@ -204,30 +204,11 @@ class NETS(nn.Module):
             print("=====================")
         
         return loss1 + lamb*JS_Div
-    
-    def DSNT(self, hm):
-        x_coord = torch.matmul(hm,self.x).sum(dim=-1)
-        y_coord = torch.matmul(self.x,hm).sum(dim=-1)
-        p = torch.cat((x_coord.unsqueeze(1),y_coord.unsqueeze(1)),dim=1)
-        return p
 
     def getLogit(self, hm):
-        p = self.DSNT(hm)
+        p = DSNT(hm, self.x)
         logit = p*self.DSNT_Scale.tile((2,1))
         return logit
-
-    def get_targetDist(self, means, num_points=256, cov=0.003):
-        means = means.clone()
-        means = means.permute(0,2,1)
-        b,l,_ = means.shape
-        means = means.reshape(b,l,1,1,2)    
-        dist = self.pos-means
-        tmp = -0.5*dist**2/cov
-        tmp = tmp.sum(dim=-1)
-        rv = torch.exp(tmp)
-        rv_sums = rv.reshape(-1, num_points**2).sum(dim=-1).reshape(b,l,1,1)
-        rv = rv/(rv_sums+1e-8)
-        return rv
     
     def initialize_Scale(self, dataLoader):
         

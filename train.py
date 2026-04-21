@@ -189,14 +189,25 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
     bestValidDice, bestValidHaus = 0, np.inf
     bestDiceEpoch, bestHausEpoch = 0, 0
     net.train()
+
+    # IMPORTANT:
+    # Freezing encoder BatchNorm improves stability for FFTNet (prevents running_var issues),
+    # but causes severe performance degradation for FFTDSNTNet.
+    # Therefore, BatchNorm freezing must NOT be applied to FFTDSNTNet.
     if(config.model == "FFNet"):
         freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
+
     for i,e in enumerate(range(config.epochN)):
         
         # train 
         ######################################################
         lossTrain = 0
         net.train()
+
+        # IMPORTANT:
+        # Freezing encoder BatchNorm improves stability for FFTNet (prevents running_var issues),
+        # but causes severe performance degradation for FFTDSNTNet.
+        # Therefore, BatchNorm freezing must NOT be applied to FFTDSNTNet.
         if(config.model == "FFNet"):
             freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
         step = 0 #only for debugging
@@ -349,6 +360,10 @@ if __name__ == "__main__" :
     print("Using device:", device)
 
     net = net.to(device)
+    # IMPORTANT:
+    # Resetting encoder BatchNorm improves stability for FFTNet (prevents running_var issues),
+    # but can cause severe performance degradation for FFTDSNTNet.
+    # Therefore, BatchNorm resetting must NOT be applied to FFTDSNTNet.
     if(config.model == "FFTNet"):
         reset_encoder_batchnorm(net) #to prevent blocks.1.running_var to become infinity
 
