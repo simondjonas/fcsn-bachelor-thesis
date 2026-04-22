@@ -322,6 +322,8 @@ def setup_experiment_dirs(args, save_config=True):
         with open(config_path, "a", encoding="utf-8") as f:
             f.write(f"timestamp: {timestamp}\n")
             f.write(f"slurm_job_id: {job_id}\n")
+            if(array_job_id is not None):
+                f.write(f"slurm_array_job_id: {array_job_id}\n")
             for k, v in vars(args).items():
                 f.write(f"{k}: {v}\n")
 

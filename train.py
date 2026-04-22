@@ -23,6 +23,7 @@ from model.TRANS import TRANS
 from utils import GET_OPTIMIZER
 
 from visualisation.Visualization import visualisation
+from datetime import datetime
 #warnings.filterwarnings('ignore')
 #device decides wether the computation is run on gpu or cpu. Computation is run on gpu if available.
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -57,7 +58,7 @@ def parse():
     
     #model specific args
     parser.add_argument("--learnSize", type=int, default=21)
-    parser.add_argument("--encoderName", type=str, default="ResNet")
+    parser.add_argument("--encoderName", type=str, default="ResNet50")
     parser.add_argument("--modelName", type=str, default="standard")
 
     parser.add_argument(
@@ -187,6 +188,20 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
     # Therefore, BatchNorm freezing must NOT be applied to FFTDSNTNet.
     if(config.model == "FFNet"):
         freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
+
+    save_config=True
+    if save_config:
+        job_id = os.environ.get("SLURM_JOB_ID")
+        array_job_id = os.environ.get("SLURM_ARRAY_JOB_ID")
+        timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        config_path = os.path.join(config.ckptPath, "config.txt")
+        with open(config_path, "a", encoding="utf-8") as f:
+            f.write(f"timestamp: {timestamp}\n")
+            f.write(f"slurm_job_id: {job_id}\n")
+            if(array_job_id is not None):
+                f.write(f"slurm_array_job_id: {array_job_id}\n")
+            for k, v in vars(config).items():
+                f.write(f"{k}: {v}\n")
 
     for i,e in enumerate(range(config.epochN)):
         
