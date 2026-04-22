@@ -60,8 +60,8 @@ class NETS(nn.Module):
         self.KLDiv = torch.nn.KLDivLoss(reduction='batchmean')
 
         self.upsample_kernelSize = 12
-        self.hm_outSize = (m - 1) * self.upsample_kernelSize // 2 + self.upsample_kernelSize
-        self.upsample = torch.nn.ConvTranspose2d(c, learnSize, self.upsample_kernelSize,
+        self.hm_outSize = (self.z_shape[1] - 1) * self.upsample_kernelSize // 2 + self.upsample_kernelSize
+        self.upsample = torch.nn.ConvTranspose2d(self.z_shape[0], learnSize, self.upsample_kernelSize,
                                          stride=self.upsample_kernelSize // 2)
 
         y, x = torch.meshgrid(
