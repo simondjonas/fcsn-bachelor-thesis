@@ -202,6 +202,7 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
                 f.write(f"slurm_array_job_id: {array_job_id}\n")
             for k, v in vars(config).items():
                 f.write(f"{k}: {v}\n")
+            f.write("===================\n")
 
     for i,e in enumerate(range(config.epochN)):
         

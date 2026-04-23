@@ -10,6 +10,11 @@ from visualisation.Visualization2 import visualisation
 
 from model.FFTNet import FFTNet
 from model.FFTNet import FFTNet_DSNT
+from model.FFTNet import FFTNet_JSD
+from model.UNet import UNet
+from model.DeepLab import DeepLab 
+from model.NonLocal import NonLocal
+from model.TRANS import TRANS 
 
 from scipy.spatial.distance import directed_hausdorff
 import numpy as np
@@ -326,6 +331,7 @@ def setup_experiment_dirs(args, save_config=True):
                 f.write(f"slurm_array_job_id: {array_job_id}\n")
             for k, v in vars(args).items():
                 f.write(f"{k}: {v}\n")
+            f.write("===================\n")
 
     return csv_path, vis_path
 
@@ -364,6 +370,9 @@ def main():
          "All other networks do not use coordinate channels by default."
     )
     ap.set_defaults(coord=True)
+    ap.add_argument("--model", type=str, default="FFTNet", help = "FFTNet | FFTDSNTNet | UNet | DeepLab | NonLocal | TRANS | FFTJSDNet" )
+    ap.add_argument("--lossType", type=str, default="dice", help = "dice | lovasz")
+    ap.add_argument("--modelName", type=str, default="standard")
     args = ap.parse_args()
 
     device = "cuda" if (args.gpu and torch.cuda.is_available()) else "cpu"
@@ -383,8 +392,22 @@ def main():
         if model_name == "FFTNet":
             net = FFTNet.NETS(args.encoderName, args.inputSize, args.learnSize)
         elif model_name == "FFTDSNTNet":
-            cov = 0.1
+            cov = 0.005 #cov is not used in evaluation, but to be save we use the same value we used during training
             net = FFTNet_DSNT.NETS(args.encoderName, args.inputSize, args.learnSize, cov=cov)
+        elif model_name == "FFTJSDNet":
+            cov = 0.005
+            net = FFTNet_JSD.NETS(args.encoderName, args.inputSize, args.learnSize, cov=cov)
+        elif model_name == "UNet":
+            net = UNet.NETS(modelName = model_name, lossType = args.lossType)
+        
+        elif model_name == "DeepLab":
+            net = DeepLab.NETS(modelName = model_name, encoderName = "resnet50", lossType = args.lossType, outputStride = 8)
+        
+        elif model_name == "NonLocal":
+            net = NonLocal.NETS()
+        
+        elif model_name == "TRANS":
+            net = TRANS.NETS()  
         else:
             raise ValueError(model_name)
 
@@ -406,7 +429,10 @@ def main():
             net.initialize_Scale(temp_loader)
             print("Device von DSNT_Scale:", net.DSNT_Scale.device)#debug
 
-        ckpt_dir = f"{args.ckptRoot}/{args.task}/{model_name}/{args.encoderName}_{args.learnSize}/{args.fold}"
+        if "FFT" in model_name : 
+            ckpt_dir = f"{args.ckptRoot}/{args.task}/{model_name}/{args.encoderName}_{args.learnSize}/{args.fold}"
+        else                   : 
+            ckpt_dir = f"{args.ckptRoot}/{args.task}/{model_name}/{args.modelName}/{args.fold}"
         print(f"\n=== {model_name} ===")
         print(f"ckpt_dir: {ckpt_dir}")
 
@@ -456,17 +482,18 @@ def main():
                 print(f"[DBG] ep={ep} sig_net_abs={sig_net:.6e}") #bis hier alles zum Debuggen
 
 
-            sd = net.state_dict() #nur zum Debuggen
-            total2 = 0.0 #nur zum Debuggen
-            for v in sd.values(): #nur zum Debuggen
-                total2 += float(v.float().sum()) #nur zum Debuggen
-            print(ep, "sum(net.state_dict) =", total2) #nur zum Debuggen
+                sd = net.state_dict() #nur zum Debuggen
+                total2 = 0.0 #nur zum Debuggen
+                for v in sd.values(): #nur zum Debuggen
+                    total2 += float(v.float().sum()) #nur zum Debuggen
+                print(ep, "sum(net.state_dict) =", total2) #nur zum Debuggen
 
             net.eval()
 
-            sd = net.state_dict() #nur zum Debuggen
-            k = next(iter(sd)) #nur zum Debuggen
-            print(ep, k, sd[k].view(-1)[0].item()) #nur zum Debuggen
+            if DEBUG:
+                sd = net.state_dict() #nur zum Debuggen
+                k = next(iter(sd)) #nur zum Debuggen
+                print(ep, k, sd[k].view(-1)[0].item()) #nur zum Debuggen
 
 
             dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name, "task": task, "fold": fold, "epoch": ep, "saveExamples": saveExamples, "vis_path": vis_path})
@@ -498,7 +525,7 @@ def main():
         )
 
         with open(summary_csv, "a+", newline="", encoding="utf-8") as f:
-            #makes sure that only thread is writing at the same time
+            #makes sure that only one thread is writing at the same time
             fcntl.flock(f, fcntl.LOCK_EX)
 
             f.seek(0)
@@ -528,9 +555,9 @@ def main():
     fold = int(args.fold)
     task = args.task
     saveExamples = args.saveExamples
-    out1 = run_model("FFTNet",fold,task,saveExamples = saveExamples)
-    out2 = run_model("FFTDSNTNet",fold,task,saveExamples = saveExamples)
-    print("\nFertig:", out1, out2)
+
+    out1 = run_model(args.model,fold,task,saveExamples = saveExamples)
+    print("\nFertig:", out1)
 
 
 if __name__ == "__main__":
