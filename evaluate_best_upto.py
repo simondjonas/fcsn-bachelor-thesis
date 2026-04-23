@@ -341,7 +341,7 @@ def main():
     ap.add_argument("--task", default="ISIC")
     ap.add_argument("--dataPath", default="/scratch/tmp/s_jona03")
     ap.add_argument("--ckptRoot", default="/scratch/tmp/s_jona03/ckpt")
-    ap.add_argument("--encoderName", default="ResNet")
+    ap.add_argument("--encoderName", default="ResNet50")
     ap.add_argument("--learnSize", type=int, default=21)
     ap.add_argument("--codeSize", type=int, default=71)
     ap.add_argument("--inputSize", type=int, default=256)
