@@ -134,7 +134,7 @@ class NETS(nn.Module):
             "embeded": z
         }
     
-    def getLoss(self, outputs, y, lamb=0.1):
+    def getLoss(self, outputs, y, lamb=1):
         
         logit = outputs["logit"]
         hm = outputs["hm"]
