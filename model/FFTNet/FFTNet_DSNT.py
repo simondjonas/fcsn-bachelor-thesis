@@ -24,19 +24,47 @@ except:
     from backbone.drn import drn_d_105 as DResNet105
     from coordConv import AddCoords
 
-    
+"""
+Implementation of FFTDSNTNet.
+
+This file defines the FFTDSNT-based model used for Fourier coefficient prediction
+via heatmap regression and differentiable spatial-to-numerical transformation (DSNT).
+"""
 class NETS(nn.Module):
-    '''    
-    Note: FFTs used in this branch has norm='ortho'
-    '''
+    """
+    FFTDSNTNet model for predicting Fourier coefficients from images.
+
+    In contrast to FFTNet, this model does not predict Fourier coefficients directly.
+    Instead, it first predicts one heatmap per learned Fourier component, extracts
+    spatial coordinates from these heatmaps via DSNT, and finally rescales the
+    resulting coordinates to obtain Fourier coefficients.
+
+    The model also supports an additional Jensen-Shannon divergence regularization
+    term during training, which encourages the predicted heatmaps to match smooth
+    Gaussian target distributions centered at the predicted coordinates.
+
+    Note:
+        FFTs used in this branch assume norm='ortho'.
+    """
     def __init__(self, encoder_name, input_size, learnSize,
                  coord = True,
                  pretrained = False,
-                 dev='cuda',
                  cov=0.003):
-       
+        """
+        Initializes FFTDSNTNet.
+
+        Args:
+            encoder_name (str): Name of the backbone encoder used for feature extraction.
+            input_size (int): Input image size.
+            learnSize (int): Number of Fourier coefficients to be learned.
+            coord (bool): If True, two coordinate channels are added to the input image.
+            pretrained (bool): If True, pretrained encoder weights are used when available.
+            cov (float): Variance parameter used for constructing Gaussian target
+                         distributions in the JSD regularization.
+        """
         super(NETS, self).__init__()
-       
+        # Dictionary of supported encoder backbones. The classification heads are removed
+        # so that only the convolutional feature extractor remains.
         blocks = {
             ""
             "AlexNet"    : lambda : nn.Sequential(*alexnet(pretrained=pretrained).features),
@@ -62,7 +90,9 @@ class NETS(nn.Module):
             raise ValueError(f"Unknown encoder_name in FFTDSNTNet: {self.encoder_name}")
         self.blocks       = blocks[self.encoder_name]()
         self.cov          = cov
-        
+        # If coordinate channels are enabled, replace the first convolutional layer so
+        # that the encoder can process 5-channel input (RGB + x/y coordinate channels)
+        # instead of the original 3-channel input.
         if self.coord:
             if self.encoder_name in ["DResNet105", "DResNet54"]:
                 tmp = self.blocks[0][0]
@@ -73,35 +103,55 @@ class NETS(nn.Module):
                                         stride=tmp.stride, padding=tmp.padding, dilation=tmp.dilation,
                                         groups=tmp.groups, padding_mode=tmp.padding_mode),
                                         *self.blocks[1:])
-        
+        # Determine the shape of the encoder output feature map in order to configure
+        # the subsequent heatmap upsampling branch.
         c,m,n = self.get_shape()
-        
+        # Transposed convolution used to generate one heatmap per learned Fourier
+        # component from the encoder feature representation.
         self.upsample_kernelSize = 12
         self.hm_outSize = (m-1)*self.upsample_kernelSize//2+self.upsample_kernelSize
         self.upsample = torch.nn.ConvTranspose2d(c,learnSize,self.upsample_kernelSize,
                                                   stride=self.upsample_kernelSize//2)
+        # Initial analytical scaling factors used to map DSNT coordinates to the
+        # magnitude range of Fourier coefficients. These values are later refined
+        # on the training set via initialize_Scale().
         DSNT_Scale = torch.ones(learnSize)
         DSNT_Scale[1:learnSize//2+1] = 2*(torch.pi)/torch.arange(1,learnSize//2+1)
         DSNT_Scale[learnSize//2+1: ] = 2*(torch.pi)/(learnSize//2+1-torch.arange(1,learnSize//2+1))
         DSNT_Scale[0] = 4
+        # KL divergence is used as part of the Jensen-Shannon divergence regularization.
         self.KLDiv = torch.nn.KLDivLoss(reduction='batchmean')
 
+        # Precompute the normalized spatial grid used for DSNT and for constructing
+        # Gaussian target distributions in the JSD regularization.
         y,x = torch.meshgrid(torch.linspace(-1,1,self.hm_outSize),
                              torch.linspace(-1,1,self.hm_outSize),
                              indexing="ij" )
         pos = torch.dstack((x,y))
         x_lin = torch.linspace(-1,1,self.hm_outSize)
-        self.dev = dev
-        #self.pos = self.pos.to(self.dev)
-        #self.DSNT_Scale = self.DSNT_Scale.to(self.dev)
-        #self.x = self.x.to(self.dev)
-
+        # Store non-trainable tensors as buffers so that they automatically move with
+        # the model across devices, while not being treated as learnable parameters.
         self.register_buffer("x", x_lin, persistent=False)
         self.register_buffer("pos", pos, persistent=False)
         self.register_buffer("DSNT_Scale", DSNT_Scale, persistent=False)
         
     def get_shape(self):
-        
+        """
+        Computes the shape of the encoder output feature map.
+
+        A dummy input tensor with the same spatial size as the real input is passed
+        through the encoder in order to determine the output dimensions. This is used
+        during initialization to configure subsequent layers such as the heatmap
+        upsampling branch.
+
+        Returns:
+            list or torch.Size:
+                The encoder output shape without the batch dimension, typically
+                (channels, height, width).
+
+                For Vision Transformer backbones, the output is treated as a latent
+                feature representation of shape (hidden_dim, 1, 1).
+        """
         with torch.no_grad():
             if self.coord:
                 X = torch.Tensor(1,5,self.input_size,self.input_size)
@@ -116,13 +166,32 @@ class NETS(nn.Module):
                 return Y.shape[1:]                     
 
     def forward(self, x):
+        """
+        Forward pass of FFTDSNTNet.
 
+        The input image is first processed by the encoder backbone to obtain a latent
+        feature representation. From this representation, the network predicts one
+        heatmap per learned Fourier component. Each heatmap is normalized with a
+        spatial softmax and converted into a coordinate via DSNT. Finally, the
+        predicted coordinates are rescaled to obtain Fourier coefficients.
+
+        Args:
+            x (Tensor): Input image tensor of shape (batch, channels, H, W).
+
+        Returns:
+            dict:
+                - "logit": Predicted Fourier coefficients of shape (batch, 2, learnSize)
+                - "hm": Predicted normalized heatmaps of shape (batch, learnSize, H', W')
+                - "centres": DSNT coordinates of shape (batch, 2, learnSize)
+                - "embeded": Final encoder feature map, mainly used for receptive field 
+                analysis.
+        """
         if self.coord:
             x = self.addCoords(x)
         
         if self.encoder_name == "Vit":
             
-            z_last = first(self.blocks(x)).unsqueeze(-1).unsqueeze(-1)            
+            z = first(self.blocks(x)).unsqueeze(-1).unsqueeze(-1)            
             features = None
             
         else:
