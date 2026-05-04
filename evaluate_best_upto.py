@@ -340,14 +340,25 @@ def main():
     ap = ArgumentParser()
     ap.add_argument("--task", default="ISIC")
     ap.add_argument("--dataPath", default="/scratch/tmp/s_jona03")
-    ap.add_argument("--ckptRoot", default="/scratch/tmp/s_jona03/ckpt")
+    ap.add_argument("--ckptPath", default="/scratch/tmp/s_jona03/ckpt")
     ap.add_argument("--encoderName", default="ResNet50")
     ap.add_argument("--learnSize", type=int, default=21)
     ap.add_argument("--codeSize", type=int, default=71)
     ap.add_argument("--inputSize", type=int, default=256)
     ap.add_argument("--fold", default="0")
     ap.add_argument("--cpuN", type=int, default=4)
-    ap.add_argument("--gpu", action="store_true", help="GPU benutzen, wenn verfügbar")
+    ap.add_argument("--gpu", 
+                    action="store_true", 
+                    help="Enable GPU usage, if available. GPU usage is enabled by default, so you don't have to use this flag."
+                    "Note: Not using GPU has not been thoroughly tested and may lead to unexpected errors."
+                    )
+    ap.add_argument("--no-gpu", 
+                    action="store_false", 
+                    dest="gpu", 
+                    help="Disable GPU usage. By default, the program uses the GPU if available; this flag forces "
+                    "execution on the CPU. Note: This option has not been thoroughly tested and may lead to unexpected errors."
+                    )
+    ap.set_defaults(gpu=True)
     ap.add_argument(
         "--saveExamples",
         action="store_true",
@@ -430,9 +441,9 @@ def main():
             print("Device von DSNT_Scale:", net.DSNT_Scale.device)#debug
 
         if "FFT" in model_name : 
-            ckpt_dir = f"{args.ckptRoot}/{args.task}/{model_name}/{args.encoderName}_{args.learnSize}/{args.fold}"
+            ckpt_dir = f"{args.ckptPath}/{args.task}/{model_name}/{args.encoderName}_{args.learnSize}/{args.fold}"
         else                   : 
-            ckpt_dir = f"{args.ckptRoot}/{args.task}/{model_name}/{args.modelName}/{args.fold}"
+            ckpt_dir = f"{args.ckptPath}/{args.task}/{model_name}/{args.modelName}/{args.fold}"
         print(f"\n=== {model_name} ===")
         print(f"ckpt_dir: {ckpt_dir}")
 
