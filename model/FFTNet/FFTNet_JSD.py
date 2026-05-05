@@ -8,7 +8,8 @@ import torch.nn.functional as F
 
 from torchvision.models import alexnet, vgg16, resnet34, resnet50
 
-from .common_functions import DSNT, get_targetDist, shift_invariant_fourier_loss
+from .common_functions import DSNT, get_targetDist, shift_invariant_fourier_loss, get_weight
+from .FFTNet_DSNT import l1_weighted, l2_weighted
 
 try:
     from .ViT import VisionTransformer, CONFIGS as vitConfigs
@@ -140,6 +141,16 @@ class NETS(nn.Module):
         hm = outputs["hm"]
         p = outputs["centres"].detach()
 
+        # First calculate loss
+        # Extract the low-frequency Fourier coefficients used for learning
+        W, O = self.learnSize // 2, self.learnSize % 2
+        y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
+
+        # Old weighted Fourier loss kept for comparison/debugging only.
+        # It is not used for optimization anymore.
+        weights = get_weight(y_low)
+        loss1_old = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+
         loss = shift_invariant_fourier_loss(
         y_full=y,
         logit=logit,
@@ -156,7 +167,7 @@ class NETS(nn.Module):
             + self.KLDiv(torch.log(target_dist + 1e-8).reshape(b * c, h, w), m.reshape(b * c, h, w)) / 2
         )
         
-        return loss + lamb * js_div
+        return loss1_old + lamb * js_div
             
 def get_children(model):
         

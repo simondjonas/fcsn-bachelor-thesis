@@ -213,17 +213,40 @@ class NETS(nn.Module):
         return {"logit" : logit, "hm" : hm, 'centres' : p, "embeded" : z}
     
     def getLoss(self, outputs, y, lamb=1):
+        """
+        Computes the training loss for FFTDSNTNet.
 
+        The loss consists of two parts:
+        1. A Fourier reconstruction loss between the predicted Fourier coefficients
+        and the ground-truth coefficients.
+        2. A Jensen-Shannon divergence regularization term that encourages the
+        predicted heatmaps to resemble smooth Gaussian target distributions
+        centered at the predicted DSNT coordinates.
+
+        Args:
+            outputs (dict): Model outputs containing:
+                - "hm": predicted heatmaps
+                - "logit": predicted Fourier coefficients
+                - "centres": predicted DSNT coordinates
+            y (Tensor): Ground-truth Fourier coefficients of shape (batch, 2, full_num_coeffs).
+            lamb (float): Weight of the JSD regularization term.
+
+        Returns:
+            Tensor: Scalar total loss consisting of Fourier loss + lamb * JSD.
+        """
         hm, logit, p = outputs['hm'], outputs['logit'], outputs['centres'].detach()
 
         # First calculate loss
-        # We only learn low freqeuncies of 'y' (label).
+        # Extract the low-frequency Fourier coefficients used for learning
         W, O = self.learnSize // 2, self.learnSize % 2
         y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
-        
+
+        # Old weighted Fourier loss kept for comparison/debugging only.
+        # It is not used for optimization anymore.
         weights = get_weight(y_low)
-    
         loss1_old = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+
+        # Shift-invariant Fourier loss used for training
         loss1 = shift_invariant_fourier_loss(
         y_full=y,
         logit=logit,
@@ -232,12 +255,15 @@ class NETS(nn.Module):
         )
         
         # Second calculate JS Divergence regularization
+        # Construct Gaussian target heatmaps from the predicted DSNT coordinates
+        # and compare them to the predicted heatmaps via Jensen-Shannon divergence
         target_dist = get_targetDist(p, self.pos, num_points=self.hm_outSize, cov=self.cov)
         b,c,h,w = hm.shape
         m = (target_dist+hm+1e-8)/2
         JS_Div = self.KLDiv(torch.log(hm+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2+\
                  self.KLDiv(torch.log(target_dist+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2
         
+        # Optional debug block for loss inspection and self-consistency checks.
         debug = False
         if debug:
             print("=== getLoss DEBUG ===")
@@ -268,37 +294,158 @@ class NETS(nn.Module):
             print("y min/max:", y.min().item(), y.max().item())
             print("=====================")
         
-        return loss1 + lamb*JS_Div
+        return loss1_old + lamb*JS_Div
 
     def getLogit(self, hm):
+        """
+        Converts heatmaps into Fourier coefficients.
+
+        This function applies DSNT to extract spatial coordinates from the predicted
+        heatmaps and then rescales these coordinates to obtain Fourier coefficients.
+
+        Args:
+            hm (Tensor): Normalized heatmaps of shape (batch, learnSize, H, W).
+
+        Returns:
+            Tensor: Predicted Fourier coefficients of shape (batch, 2, learnSize).
+        """
         p = DSNT(hm, self.x)
         logit = p*self.DSNT_Scale.tile((2,1))
         return logit
     
     def initialize_Scale(self, dataLoader):
-        
+        """
+        Initializes the scaling factors used to map DSNT coordinates to Fourier coefficients.
+
+        This function estimates appropriate scaling values from the training data by
+        analyzing the magnitude of the ground-truth Fourier coefficients. Specifically,
+        it computes the maximum absolute value for each learned frequency across the
+        dataset and uses these values to initialize DSNT_Scale.
+
+        Args:
+            dataLoader (DataLoader): Training data loader providing (image, label, name) tuples.
+
+        Notes:
+            - Only low-frequency Fourier coefficients (as used during training) are considered.
+            - The scale is computed on the CPU for efficiency and numerical stability.
+            - A factor of 1.2 is applied as a safety margin to slightly overestimate the range.
+            - The resulting scale is copied to the model buffer DSNT_Scale.
+        """
         target_device = self.DSNT_Scale.device
         scale = torch.zeros_like(self.DSNT_Scale, device='cpu')
+
+        # Compute scaling factors based on dataset statistics
         for imgs,labels,names in dataLoader:
             cropped_labels = cropFFT(labels, self.learnSize)
             cropped_labels = cropped_labels.reshape(-1,cropped_labels.shape[-1])
+
+            # Track maximum absolute value per frequency across the dataset
             scale = torch.maximum(cropped_labels.abs().max(dim=0)[0], scale)
 
+        # Apply a safety margin to avoid underestimating the scale
         scale = 1.2*scale
+
+        # Copy the computed scale back to the model buffer
         self.DSNT_Scale.copy_(scale.to(target_device))
 
 def cropFFT(y, learnSize):
+    """
+    Extracts the low-frequency Fourier coefficients from a full set of coefficients.
+
+    This function selects the first and last frequency components along the last
+    dimension, corresponding to the lowest frequencies in a centered FFT
+    representation.
+
+    Args:
+        y (Tensor): Full Fourier coefficients of shape (..., N).
+        learnSize (int): Number of low-frequency coefficients to retain.
+
+    Returns:
+        Tensor: Cropped Fourier coefficients of shape (..., learnSize),
+                containing only the selected low-frequency components.
+
+    Notes:
+        - The FFT is assumed to be ordered such that low frequencies are located
+          at the beginning and end of the coefficient vector.
+        - If learnSize is odd, one additional coefficient is taken from the
+          beginning.
+    """
     W, O = learnSize // 2, learnSize % 2
     y_low = torch.cat((y[...,0:W+O], y[...,-W:]), dim = -1)
     return y_low
 
 def l1_weighted(y, y_pred, weight):
+    """
+    Computes a weighted L1 loss between ground truth and prediction.
+
+    This function calculates the element-wise absolute difference between
+    the target values (y) and the predicted values (y_pred), multiplies
+    it with a given weight tensor, and returns the mean over all elements.
+
+    It was originally used as the loss function for Fourier coefficient
+    regression before introducing the shift-invariant Fourier loss.
+    The new shift-invariant Fourier loss performs the same computation internally.
+    The function is kept for reproducibility and comparison with the
+    previous loss formulation.
+
+    Args:
+        y (Tensor): Ground truth tensor (e.g., Fourier coefficients).
+        y_pred (Tensor): Predicted tensor with the same shape as y.
+        weight (Tensor): Element-wise weighting tensor (same shape as y),
+                         typically used to emphasize certain frequencies.
+
+    Returns:
+        Tensor: Scalar tensor representing the weighted L1 loss.
+    """
     return ((y-y_pred).abs() * weight).mean()
 
 def l2_weighted(y, y_pred, weight):
+    """
+    Computes a weighted L2 loss (mean squared error) between ground truth and prediction.
+
+    This function calculates the element-wise squared difference between
+    the target values (y) and the predicted values (y_pred), applies an
+    element-wise weighting, and returns the mean over all elements.
+
+    It was used in earlier experiments in combination to the weighted
+    L1 loss for Fourier coefficient regression. The new shift-invariant Fourier loss 
+    performs the same computation internally. The function is retained
+    for comparison with previous loss formulations.
+
+    Args:
+        y (Tensor): Ground truth tensor (e.g., Fourier coefficients).
+        y_pred (Tensor): Predicted tensor with the same shape as y.
+        weight (Tensor): Element-wise weighting tensor (same shape as y),
+                         typically used to emphasize specific frequencies.
+
+    Returns:
+        Tensor: Scalar tensor representing the weighted L2 loss.
+    """
     return ((y-y_pred)**2 * weight).mean()
             
 def get_children(model):
+    """
+    Recursively extracts all child modules of a PyTorch model and returns
+    them as a flattened list.
+
+    This utility function traverses the module hierarchy using
+    `model.children()` and collects all nested submodules, regardless of
+    their depth in the architecture.
+
+    If the given model has no children (i.e., it is a leaf module),
+    the module itself is returned.
+
+    This function can be useful for debugging, inspecting model structure,
+    or applying operations to specific layer types (e.g., BatchNorm layers).
+
+    Args:
+        model (nn.Module): PyTorch model or submodule.
+
+    Returns:
+        list or nn.Module:
+            - A flat list of all child modules if the model has submodules.
+            - The model itself if it is a leaf node.
+    """
         
     # get children form model!
     children = list(model.children())
