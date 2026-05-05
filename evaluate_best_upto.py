@@ -50,13 +50,6 @@ def validStep(x, y, net):
         None: Placeholder for loss (not computed during evaluation)
         outputs["logit"]: Raw network predictions (logits)
     """
-    if hasattr(net, "DSNT_Scale"):
-        print(f"net device: {next(net.parameters()).device}")#debug
-        print(f"DSNT_Scale device: {net.DSNT_Scale.device}")#debug
-    if hasattr(net, "x"):
-        print(f"x device: {net.x.device}")#debug
-    if hasattr(net, "pos"):
-        print(f"pos device: {net.pos.device}")#debug
     outputs = net(x)
     #loss = net.getLoss(outputs, y)
     return None, outputs["logit"]
