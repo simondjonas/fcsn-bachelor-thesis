@@ -49,7 +49,8 @@ class NETS(nn.Module):
     def __init__(self, encoder_name, input_size, learnSize,
                  coord = True,
                  pretrained = False,
-                 cov=0.003):
+                 cov=0.003,
+                 lossType = "dice"):
         """
         Initializes FFTDSNTNet.
 
@@ -61,6 +62,10 @@ class NETS(nn.Module):
             pretrained (bool): If True, pretrained encoder weights are used when available.
             cov (float): Variance parameter used for constructing Gaussian target
                          distributions in the JSD regularization.
+            lossType (str): Name of the loss type used in getLoss. "dice" uses a standard L1 loss + L2 loss.
+                            "shift_invariant" uses the same loss, but in a shift-invariant manner. This 
+                            means that in contrast to "dice" the choice of the starting point of the boundary 
+                            curve does not affect the loss. Both losses additionaly use the Jensen-Shannon divergence.
         """
         super(NETS, self).__init__()
         # Dictionary of supported encoder backbones. The classification heads are removed
@@ -86,6 +91,7 @@ class NETS(nn.Module):
         self.learnSize    = learnSize
         self.coord        = coord
         self.addCoords    = AddCoords()
+        self.lossType     = lossType
         if self.encoder_name not in blocks:
             raise ValueError(f"Unknown encoder_name in FFTDSNTNet: {self.encoder_name}")
         self.blocks       = blocks[self.encoder_name]()
@@ -217,11 +223,26 @@ class NETS(nn.Module):
         Computes the training loss for FFTDSNTNet.
 
         The loss consists of two parts:
-        1. A Fourier reconstruction loss between the predicted Fourier coefficients
-        and the ground-truth coefficients.
-        2. A Jensen-Shannon divergence regularization term that encourages the
-        predicted heatmaps to resemble smooth Gaussian target distributions
-        centered at the predicted DSNT coordinates.
+
+        1. A Fourier reconstruction loss between the predicted Fourier
+        coefficients and the ground-truth coefficients.
+
+        Two loss types are supported:
+        - "dice": uses a standard weighted L1 + L2 loss.
+        - "shift_invariant": uses the same loss in a shift-invariant manner.
+          In contrast to "dice", the choice of the starting point of the
+          boundary curve does not affect the loss.
+
+        2. A Jensen-Shannon divergence (JSD) regularization term that 
+        encourages the predicted heatmaps to resemble smooth Gaussian 
+        target distributions centered at the predicted DSNT coordinates.
+
+        The predicted coordinates are detached before constructing the target
+        distribution, so the JSD term regularizes the shape of the heatmaps
+        without directly optimizing the predicted coordinate values.
+
+        The JSD regularization term is independent of the selected lossType.
+        The JSD term itself is not shift-invariant.
 
         Args:
             outputs (dict): Model outputs containing:
@@ -236,23 +257,27 @@ class NETS(nn.Module):
         """
         hm, logit, p = outputs['hm'], outputs['logit'], outputs['centres'].detach()
 
-        # First calculate loss
-        # Extract the low-frequency Fourier coefficients used for learning
-        W, O = self.learnSize // 2, self.learnSize % 2
-        y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
+        if(self.lossType == "dice"):
+            # First calculate loss
+            # Extract the low-frequency Fourier coefficients used for learning
+            W, O = self.learnSize // 2, self.learnSize % 2
+            y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
 
-        # Old weighted Fourier loss kept for comparison/debugging only.
-        # It is not used for optimization anymore.
-        weights = get_weight(y_low)
-        loss1_old = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+            # This is the old weighted Fourier loss
+            weights = get_weight(y_low)
+            loss1 = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
 
-        # Shift-invariant Fourier loss used for training
-        loss1 = shift_invariant_fourier_loss(
-        y_full=y,
-        logit=logit,
-        learnSize=self.learnSize,
-        max_shifts=None
-        )
+        elif(self.lossType == "shift_invariant"):
+            # This is the shift-invariant Fourier loss
+            loss1 = shift_invariant_fourier_loss(
+            y_full=y,
+            logit=logit,
+            learnSize=self.learnSize,
+            max_shifts=None
+            )
+        
+        else:
+            raise ValueError(f"Unknown lossType in FFTDSNTNet: {self.lossType}. Note: LossType lovasz does not work in FFTDSNTNet.")
         
         # Second calculate JS Divergence regularization
         # Construct Gaussian target heatmaps from the predicted DSNT coordinates
@@ -267,11 +292,11 @@ class NETS(nn.Module):
         debug = False
         if debug:
             print("=== getLoss DEBUG ===")
+            print(f"lossType = {self.lossType}")
             print("hm shape:", hm.shape)
             print("logit shape:", logit.shape)
             print("y shape:", y.shape)
             print(f"loss1 = {loss1.item():.6f}")
-            print(f"loss1_old = {loss1_old.item():.6f}")
             print(f"JS_Div = {JS_Div.item():.6f}")
             print(f"total = {(loss1 + lamb * JS_Div).item():.6f}")
 
@@ -294,7 +319,7 @@ class NETS(nn.Module):
             print("y min/max:", y.min().item(), y.max().item())
             print("=====================")
         
-        return loss1_old + lamb*JS_Div
+        return loss1 + lamb*JS_Div
 
     def getLogit(self, hm):
         """

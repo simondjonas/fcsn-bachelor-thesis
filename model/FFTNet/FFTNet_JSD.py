@@ -22,7 +22,7 @@ except:
     
 class NETS(nn.Module):
    
-    def __init__(self, encoder_name, input_size, learnSize, coord = True, pretrained = False, cov=0.003):
+    def __init__(self, encoder_name, input_size, learnSize, coord = True, pretrained = False, cov=0.003, lossType = "dice"):
        #This part is just a copy of FFTNet
         super(NETS, self).__init__()
        
@@ -43,6 +43,7 @@ class NETS(nn.Module):
         self.input_size   = input_size
         self.learnSize    = learnSize
         self.coord = coord
+        self.lossType = lossType
         if self.encoder_name not in blocks:
             raise ValueError(f"Unknown encoder_name in FFTJSDNet: {self.encoder_name}")
         self.blocks  = blocks[self.encoder_name]()
@@ -141,22 +142,24 @@ class NETS(nn.Module):
         hm = outputs["hm"]
         p = outputs["centres"].detach()
 
-        # First calculate loss
-        # Extract the low-frequency Fourier coefficients used for learning
-        W, O = self.learnSize // 2, self.learnSize % 2
-        y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
+        if(self.lossType == "dice"):
+            # First calculate loss
+            # Extract the low-frequency Fourier coefficients used for learning
+            W, O = self.learnSize // 2, self.learnSize % 2
+            y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
 
-        # Old weighted Fourier loss kept for comparison/debugging only.
-        # It is not used for optimization anymore.
-        weights = get_weight(y_low)
-        loss1_old = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+            # Old weighted Fourier loss kept for comparison/debugging only.
+            # It is not used for optimization anymore.
+            weights = get_weight(y_low)
+            loss = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
 
-        loss = shift_invariant_fourier_loss(
-        y_full=y,
-        logit=logit,
-        learnSize=self.learnSize,
-        max_shifts=None
-        )
+        elif(self.lossType == "shift_invariant"):
+            loss = shift_invariant_fourier_loss(
+            y_full=y,
+            logit=logit,
+            learnSize=self.learnSize,
+            max_shifts=None
+            )
 
         target_dist = get_targetDist(p, self.pos, num_points=self.hm_outSize, cov=self.cov)
         b, c, h, w = hm.shape
@@ -167,7 +170,7 @@ class NETS(nn.Module):
             + self.KLDiv(torch.log(target_dist + 1e-8).reshape(b * c, h, w), m.reshape(b * c, h, w)) / 2
         )
         
-        return loss1_old + lamb * js_div
+        return loss + lamb * js_div
             
 def get_children(model):
         

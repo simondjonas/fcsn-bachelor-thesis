@@ -21,7 +21,7 @@ except:
     
 class NETS(nn.Module):
    
-    def __init__(self, encoder_name, input_size, learnSize, coord = True, pretrained = False):
+    def __init__(self, encoder_name, input_size, learnSize, coord = True, pretrained = False, lossType = "dice"):
        
         super(NETS, self).__init__()
        
@@ -42,6 +42,7 @@ class NETS(nn.Module):
         self.input_size   = input_size
         self.learnSize    = learnSize
         self.coord = coord
+        self.lossType = lossType
         if self.encoder_name not in blocks:
             raise ValueError(f"Unknown encoder_name in FFTNet: {self.encoder_name}")
         self.blocks  = blocks[self.encoder_name]()
@@ -108,24 +109,28 @@ class NETS(nn.Module):
         
         logit = outputs["logit"]
 
-        # First calculate loss
-        # Extract the low-frequency Fourier coefficients used for learning
-        W, O = self.learnSize // 2, self.learnSize % 2
-        y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
+        if(self.lossType == "dice"):
+            # First calculate loss
+            # Extract the low-frequency Fourier coefficients used for learning
+            W, O = self.learnSize // 2, self.learnSize % 2
+            y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
 
-        # Old weighted Fourier loss kept for comparison/debugging only.
-        # It is not used for optimization anymore.
-        weights = get_weight(y_low)
-        loss1_old = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+            # This is the old weighted Fourier loss
+            weights = get_weight(y_low)
+            loss = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
 
-        loss = shift_invariant_fourier_loss(
-        y_full=y,
-        logit=logit,
-        learnSize=self.learnSize,
-        max_shifts=None
-        )
+        elif(self.lossType == "shift_invariant"):
+            loss = shift_invariant_fourier_loss(
+            y_full=y,
+            logit=logit,
+            learnSize=self.learnSize,
+            max_shifts=None
+            )
+
+        else:
+            raise ValueError(f"Unknown lossType in FFTNet: {self.lossType}. Note: LossType lovasz does not work in FFTNet.")
         
-        return loss1_old
+        return loss
             
 def get_children(model):
         

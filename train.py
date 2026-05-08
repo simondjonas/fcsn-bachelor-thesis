@@ -41,7 +41,7 @@ def parse():
     parser.add_argument("--task", type=str, default="ISIC", help = "PET | ISIC | PROSTATE | FETAL | RIM_CUP | RIM_DISC")
     parser.add_argument("--augType", type=str, default="aug0", help = "aug0 | aug1")
     parser.add_argument("--model", type=str, default="TRANS", help = "FFTNet | FFTDSNTNet | UNet | DeepLab | NonLocal | TRANS | FFTJSDNet" )
-    parser.add_argument("--lossType", type=str, default="dice", help = "dice | lovasz")
+    parser.add_argument("--lossType", type=str, default="dice", help = "dice | shift_invariant | lovasz")
     parser.add_argument("--fold", type=str, default = "0", help = " 0 | 1 | 2 | 3 | 4")
         
     # hyper parameter
@@ -87,21 +87,21 @@ def parse():
         
         config.learnSize   = config.learnSize 
         config.codeSize    = 71
-        net = FFTNet.NETS(config.encoderName, config.inputSize, config.learnSize, coord=config.coord)
+        net = FFTNet.NETS(config.encoderName, config.inputSize, config.learnSize, coord=config.coord, lossType = config.lossType)
 
     if config.model == "FFTDSNTNet":
         
         config.learnSize   = config.learnSize 
         config.codeSize    = 71
         config.cov         = 0.005
-        net = FFTNet_DSNT.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov, coord=config.coord)
+        net = FFTNet_DSNT.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov, coord=config.coord, lossType = config.lossType)
 
     if config.model == "FFTJSDNet":
         
         config.learnSize   = config.learnSize 
         config.codeSize    = 71
         config.cov         = 0.005
-        net = FFTNet_JSD.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov, coord=config.coord)     
+        net = FFTNet_JSD.NETS(config.encoderName, config.inputSize, config.learnSize, cov = config.cov, coord=config.coord, lossType = config.lossType)     
         
     if config.model == "UNet":
         net = UNet.NETS(modelName = config.modelName, lossType = config.lossType)
