@@ -267,6 +267,15 @@ class NETS(nn.Module):
             weights = get_weight(y_low)
             loss1 = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
 
+            #temporary
+            loss_new = shift_invariant_fourier_loss(
+            y_full=y,
+            logit=logit,
+            learnSize=self.learnSize,
+            max_shifts=None
+            )
+            print(f"Not used shift-invariant Loss = {loss_new}")
+
         elif(self.lossType == "shift_invariant"):
             # This is the shift-invariant Fourier loss
             loss1 = shift_invariant_fourier_loss(
@@ -277,6 +286,8 @@ class NETS(nn.Module):
             )
         
         else:
+            #temporary
+            print(f"Raising an error due to unknown lossType: {self.lossType}")
             raise ValueError(f"Unknown lossType in FFTDSNTNet: {self.lossType}. Note: LossType lovasz does not work in FFTDSNTNet.")
         
         # Second calculate JS Divergence regularization
@@ -289,7 +300,7 @@ class NETS(nn.Module):
                  self.KLDiv(torch.log(target_dist+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2
         
         # Optional debug block for loss inspection and self-consistency checks.
-        debug = False
+        debug = True
         if debug:
             print("=== getLoss DEBUG ===")
             print(f"lossType = {self.lossType}")

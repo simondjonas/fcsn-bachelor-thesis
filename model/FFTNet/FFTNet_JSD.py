@@ -148,10 +148,18 @@ class NETS(nn.Module):
             W, O = self.learnSize // 2, self.learnSize % 2
             y_low = torch.cat((y[:,:,0:W+O], y[:,:,-W:]), dim = -1)
 
-            # Old weighted Fourier loss kept for comparison/debugging only.
-            # It is not used for optimization anymore.
+            # This is the old weighted Fourier loss
             weights = get_weight(y_low)
             loss = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
+
+            #temporary
+            loss_new = shift_invariant_fourier_loss(
+            y_full=y,
+            logit=logit,
+            learnSize=self.learnSize,
+            max_shifts=None
+            )
+            print(f"Not used shift-invariant Loss = {loss_new}")
 
         elif(self.lossType == "shift_invariant"):
             loss = shift_invariant_fourier_loss(
@@ -160,6 +168,11 @@ class NETS(nn.Module):
             learnSize=self.learnSize,
             max_shifts=None
             )
+
+        else:
+            #temporary
+            print(f"Raising an error due to unknown lossType: {self.lossType}")
+            raise ValueError(f"Unknown lossType in FFTJSDNet: {self.lossType}. Note: LossType lovasz does not work in FFTJSDNet.")
 
         target_dist = get_targetDist(p, self.pos, num_points=self.hm_outSize, cov=self.cov)
         b, c, h, w = hm.shape
@@ -170,6 +183,11 @@ class NETS(nn.Module):
             + self.KLDiv(torch.log(target_dist + 1e-8).reshape(b * c, h, w), m.reshape(b * c, h, w)) / 2
         )
         
+        #temporary
+        print(f"Lossttype = {self.lossType}")
+        print(f"first Loss = {loss}")
+        print(f"JS-Loss = {js_div}")
+        print(f"result = {loss + lamb * js_div}")
         return loss + lamb * js_div
             
 def get_children(model):
