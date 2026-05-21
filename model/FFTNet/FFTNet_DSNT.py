@@ -300,7 +300,7 @@ class NETS(nn.Module):
                  self.KLDiv(torch.log(target_dist+1e-8).reshape(b*c,h,w),m.reshape(b*c,h,w))/2
         
         # Optional debug block for loss inspection and self-consistency checks.
-        debug = True
+        debug = False
         if debug:
             print("=== getLoss DEBUG ===")
             print(f"lossType = {self.lossType}")
