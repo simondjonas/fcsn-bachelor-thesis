@@ -456,7 +456,7 @@ if __name__ == "__main__" :
         print()
 
     #RIM_CUP
-    dataPath2 = "/scratch/tmp/s_jona03/RIM_DISC/processed"
+    dataPath2 = "/scratch/tmp/s_jona03/RIM_CUP/processed"
     for fold in range(5):
         train_data = parseRIMCUP(dataPath2, "train", fold)
         valid_data = parseRIMCUP(dataPath2, "valid", fold)
