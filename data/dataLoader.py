@@ -161,23 +161,18 @@ def parseISIC(dataPath, mode, fold):
 
         datapoints = list(zip(imagePaths, maskPaths))
 
-        #Beginn Simons Code
         partitions = list(partition_all(len(datapoints)//5, datapoints))
 
         n_parts = len(partitions)
         print(f"[parseISIC] len(datapoints)={len(datapoints)}, #partitions={n_parts}")
 
         if n_parts == 6:
-            # ursprüngliches Verhalten beibehalten: 6 → 5 Folds machen
             partitions[4] = partitions[4] + partitions[5]
             del partitions[5]
         elif n_parts == 5:
-            # schon 5 Folds, nichts zu tun
             pass
         else:
-            # alles andere ist verdächtig → klarer Fehler statt IndexError
-            raise ValueError(f"parseISIC: Erwartet 5 oder 6 Partitionen, aber {n_parts} bekommen.")
-        #Ende Simons Code
+            raise ValueError(f"parseISIC: Expected 5 or 6 partitions, but got {n_parts}.")
 
         if mode == "train" :
             return reduce(add, partitions[:fold] + partitions[fold+1:])
@@ -195,52 +190,136 @@ def parseISIC(dataPath, mode, fold):
         return datapoints
     
 @curry
-def parseRIMCUP(dataPath, mode, _):
+def parseRIMCUP(dataPath, mode, fold):
     """
-    reads list of image and label paths [(imgPaths, labelPaths)]        
+    Reads list of image and mask paths for RIM_CUP.
+    For cross-validation, the original training_set and test_set are pooled
+    and split into five folds.
     """
 
-    getMaskpath = lambda imagePath : f"{dataPath}/RIM-ONE_DL_256_reference_segmentations/{type}/"+\
-                                     imagePath.split('/')[-1][:-4]+'-1-Cup-T.png'
-    imagePaths = []
-    maskPaths = []
-    RIM_mode = 'training_set' if mode == 'train' else 'test_set'
-    for type in ['normal', 'glaucoma']:
-        imagePaths_tmp = glob.glob(f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{type}/*.jpg")
-        imagePaths_tmp += glob.glob(f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{type}/*.png")
-        imagePaths_tmp += glob.glob(f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{type}/*.jpeg")
+    def getMaskpath(imagePath, rim_type):
+        filename = imagePath.split('/')[-1]
+        filename_without_ext = filename.rsplit('.', 1)[0]
+        return (
+            f"{dataPath}/RIM-ONE_DL_256_reference_segmentations/{rim_type}/"
+            f"{filename_without_ext}-1-Cup-T.png"
+        )
 
-        imagePaths_tmp = sorted(set(imagePaths_tmp))
+    datapoints = []
 
-        maskPaths_tmp = compose(list, map(getMaskpath))(imagePaths_tmp)
-        imagePaths.extend(imagePaths_tmp)
-        maskPaths.extend(maskPaths_tmp)
-        
-    return list(zip(imagePaths, maskPaths))
+    for RIM_mode in ['training_set', 'test_set']:
+        for rim_type in ['normal', 'glaucoma']:
+            imagePaths_tmp = glob.glob(
+                f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{rim_type}/*.jpg"
+            )
+            imagePaths_tmp += glob.glob(
+                f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{rim_type}/*.png"
+            )
+            imagePaths_tmp += glob.glob(
+                f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{rim_type}/*.jpeg"
+            )
+
+            imagePaths_tmp = sorted(set(imagePaths_tmp))
+
+            for imagePath in imagePaths_tmp:
+                maskPath = getMaskpath(imagePath, rim_type)
+                datapoints.append((imagePath, maskPath))
+
+    datapoints = sorted(datapoints)
+    random.Random(42).shuffle(datapoints)
+    partitions = list(partition_all(len(datapoints) // 5, datapoints))
+
+    n_parts = len(partitions)
+    print(f"[parseRIMCUP] len(datapoints)={len(datapoints)}, #partitions={n_parts}")
+
+    if n_parts == 6:
+        partitions[4] = partitions[4] + partitions[5]
+        del partitions[5]
+    elif n_parts == 5:
+        pass
+    else:
+        raise ValueError(
+            f"parseRIMCUP: Expected 5 or 6 partitions, but got {n_parts}."
+        )
+
+    if mode == "train":
+        return reduce(add, partitions[:fold] + partitions[fold + 1:])
+
+    if mode == "valid":
+        return partitions[fold]
+
+    if mode == "test":
+        return datapoints
+
+    raise ValueError(f"parseRIMCUP: Unknown mode '{mode}'.")
 
 @curry
-def parseRIMDISC(dataPath, mode, _):
+def parseRIMDISC(dataPath, mode, fold):
     """
-    reads list of image and label paths [(imgPaths, labelPaths)]        
+    Reads list of image and mask paths for RIM_DISC.
+    For cross-validation, the original training_set and test_set are pooled,
+    shuffled reproducibly, and split into five folds.
     """
 
-    getMaskpath = lambda imagePath : f"{dataPath}/RIM-ONE_DL_256_reference_segmentations/{type}/"+\
-                                     imagePath.split('/')[-1][:-4]+'-1-Disc-T.png'
-    imagePaths = []
-    maskPaths = []
-    RIM_mode = 'training_set' if mode == 'train' else 'test_set'
-    for type in ['normal', 'glaucoma']:
-        imagePaths_tmp = glob.glob(f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{type}/*.png")
-        imagePaths_tmp += glob.glob(f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{type}/*.jpg")
-        imagePaths_tmp += glob.glob(f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{type}/*.jpeg")
+    def getMaskpath(imagePath, rim_type):
+        filename = imagePath.split('/')[-1]
+        filename_without_ext = filename.rsplit('.', 1)[0]
+        return (
+            f"{dataPath}/RIM-ONE_DL_256_reference_segmentations/{rim_type}/"
+            f"{filename_without_ext}-1-Disc-T.png"
+        )
 
-        imagePaths_tmp = sorted(set(imagePaths_tmp))
+    datapoints = []
 
-        maskPaths_tmp = compose(list, map(getMaskpath))(imagePaths_tmp)
-        imagePaths.extend(imagePaths_tmp)
-        maskPaths.extend(maskPaths_tmp)
-        
-    return list(zip(imagePaths, maskPaths))
+    for RIM_mode in ['training_set', 'test_set']:
+        for rim_type in ['normal', 'glaucoma']:
+            imagePaths_tmp = glob.glob(
+                f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{rim_type}/*.png"
+            )
+            imagePaths_tmp += glob.glob(
+                f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{rim_type}/*.jpg"
+            )
+            imagePaths_tmp += glob.glob(
+                f"{dataPath}/RIM-ONE_DL_256_images/partitioned_randomly/{RIM_mode}/{rim_type}/*.jpeg"
+            )
+
+            imagePaths_tmp = sorted(set(imagePaths_tmp))
+
+            for imagePath in imagePaths_tmp:
+                maskPath = getMaskpath(imagePath, rim_type)
+                datapoints.append((imagePath, maskPath))
+
+    # deterministic order before shuffling
+    datapoints = sorted(datapoints)
+
+    # reproducible random split
+    random.Random(42).shuffle(datapoints)
+
+    partitions = list(partition_all(len(datapoints) // 5, datapoints))
+
+    n_parts = len(partitions)
+    print(f"[parseRIMDISC] len(datapoints)={len(datapoints)}, #partitions={n_parts}")
+
+    if n_parts == 6:
+        partitions[4] = partitions[4] + partitions[5]
+        del partitions[5]
+    elif n_parts == 5:
+        pass
+    else:
+        raise ValueError(
+            f"parseRIMDISC: Expected 5 or 6 partitions, but got {n_parts}."
+        )
+
+    if mode == "train":
+        return reduce(add, partitions[:fold] + partitions[fold + 1:])
+
+    if mode == "valid":
+        return partitions[fold]
+
+    if mode == "test":
+        return datapoints
+
+    raise ValueError(f"parseRIMDISC: Unknown mode '{mode}'.")
 
 def parsePROSTATE(dataPath, mode, fold):
     
@@ -309,7 +388,7 @@ def Aug1(mode, task, inputSize, maskType, noiseType, data):
     
     return image.transpose(-1,0,1), label
 
-if __name__ == "__main__" :
+def main1():
     
     import time
     from matplotlib import pyplot as plt
@@ -358,3 +437,81 @@ if __name__ == "__main__" :
         plt.imshow(label, alpha = 0.5)
         plt.title(name)
         plt.show()
+
+if __name__ == "__main__" :
+
+    #RIM_DISC
+    dataPath = "/scratch/tmp/s_jona03/RIM_DISC/processed"
+    for fold in range(5):
+        train_data = parseRIMDISC(dataPath, "train", fold)
+        valid_data = parseRIMDISC(dataPath, "valid", fold)
+        test_data  = parseRIMDISC(dataPath, "test", fold)
+
+        print(f"RIM_DISC Fold {fold}")
+        print("train:", len(train_data))
+        print("valid:", len(valid_data))
+        print("test :", len(test_data))
+        print("overlap train/valid:", len(set(train_data) & set(valid_data)))
+        print()
+
+    #RIM_CUP
+    dataPath2 = "/scratch/tmp/s_jona03/RIM_DISC/processed"
+    for fold in range(5):
+        train_data = parseRIMCUP(dataPath2, "train", fold)
+        valid_data = parseRIMCUP(dataPath2, "valid", fold)
+        test_data  = parseRIMCUP(dataPath2, "test", fold)
+
+        print(f"RIM_CUP Fold {fold}")
+        print("train:", len(train_data))
+        print("valid:", len(valid_data))
+        print("test :", len(test_data))
+        print("overlap train/valid:", len(set(train_data) & set(valid_data)))
+        print()
+
+    #RIM_DISC
+    all_valid = []
+
+    for fold in range(5):
+        all_valid.extend(parseRIMDISC(dataPath, "valid", fold))
+
+    test_data = parseRIMDISC(dataPath, "test", 0)
+
+    print("RIM_DISC")
+    print("all valid:", len(all_valid))
+    print("test:", len(test_data))
+    print("unique all valid:", len(set(all_valid)))
+    print("same as test:", set(all_valid) == set(test_data))
+    print()
+
+    #RIM_CUP
+    all_valid = []
+
+    for fold in range(5):
+        all_valid.extend(parseRIMCUP(dataPath2, "valid", fold))
+
+    test_data = parseRIMCUP(dataPath2, "test", 0)
+
+    print("RIM_CUP")
+    print("all valid:", len(all_valid))
+    print("test:", len(test_data))
+    print("unique all valid:", len(set(all_valid)))
+    print("same as test:", set(all_valid) == set(test_data))
+    print()
+
+    #RIM_DISC
+    for mode in ["train", "valid", "test"]:
+        data = parseRIMDISC(dataPath, mode, 0)
+        missing_masks = [mask for _, mask in data if not os.path.exists(mask)]
+        print("RIM_DISC")
+        print(mode, "missing masks:", len(missing_masks))
+        if missing_masks:
+            print(missing_masks[:5])
+    
+    #RIM_CUP
+    for mode in ["train", "valid", "test"]:
+        data = parseRIMCUP(dataPath2, mode, 0)
+        missing_masks = [mask for _, mask in data if not os.path.exists(mask)]
+        print("RIM_CUP")
+        print(mode, "missing masks:", len(missing_masks))
+        if missing_masks:
+            print(missing_masks[:5])

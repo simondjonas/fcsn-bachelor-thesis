@@ -375,7 +375,7 @@ def main():
     )
     ap.set_defaults(coord=True)
     ap.add_argument("--model", type=str, default="FFTNet", help = "FFTNet | FFTDSNTNet | UNet | DeepLab | NonLocal | TRANS | FFTJSDNet" )
-    ap.add_argument("--lossType", type=str, default="dice", help = "dice | lovasz")
+    ap.add_argument("--lossType", type=str, default="dice", help = "dice | shift_invariant | lovasz")
     ap.add_argument("--modelName", type=str, default="standard")
     args = ap.parse_args()
 
