@@ -1,4 +1,5 @@
 import os, sys, glob, random
+#the following line is only necessary for the main-function of this file containing test cases
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pandas as pd

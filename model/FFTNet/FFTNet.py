@@ -119,15 +119,6 @@ class NETS(nn.Module):
             weights = get_weight(y_low)
             loss = l1_weighted(y_low, logit, weights) + l2_weighted(y_low, logit, weights)
 
-            #temporary
-            loss_new = shift_invariant_fourier_loss(
-            y_full=y,
-            logit=logit,
-            learnSize=self.learnSize,
-            max_shifts=None
-            )
-            print(f"Not used shift-invariant Loss = {loss_new}")
-
         elif(self.lossType == "shift_invariant"):
             loss = shift_invariant_fourier_loss(
             y_full=y,
@@ -137,13 +128,8 @@ class NETS(nn.Module):
             )
 
         else:
-            #temporary
-            print(f"Raising an error due to unknown lossType: {self.lossType}")
             raise ValueError(f"Unknown lossType in FFTNet: {self.lossType}. Note: LossType lovasz does not work in FFTNet.")
         
-        #temporary
-        print(f"Lossttype = {self.lossType}")
-        print(f"first Loss = {loss}")
         return loss
             
 def get_children(model):
