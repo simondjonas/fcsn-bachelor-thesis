@@ -375,7 +375,7 @@ def main():
     )
     ap.set_defaults(coord=True)
     ap.add_argument("--model", type=str, default="FFTNet", help = "FFTNet | FFTDSNTNet | UNet | DeepLab | NonLocal | TRANS | FFTJSDNet" )
-    ap.add_argument("--lossType", type=str, default="dice", help = "dice | shift_invariant | lovasz")
+    ap.add_argument("--lossType", type=str, default="unknown", help = "dice | shift_invariant | lovasz")
     ap.add_argument("--modelName", type=str, default="standard")
     args = ap.parse_args()
 
@@ -394,13 +394,13 @@ def main():
     def run_model(model_name, fold, task, saveExamples = False):
         # Modell bauen
         if model_name == "FFTNet":
-            net = FFTNet.NETS(args.encoderName, args.inputSize, args.learnSize)
+            net = FFTNet.NETS(args.encoderName, args.inputSize, args.learnSize, lossType = args.lossType)
         elif model_name == "FFTDSNTNet":
             cov = 0.005 #cov is not used in evaluation, but to be save we use the same value we used during training
-            net = FFTNet_DSNT.NETS(args.encoderName, args.inputSize, args.learnSize, cov=cov)
+            net = FFTNet_DSNT.NETS(args.encoderName, args.inputSize, args.learnSize, cov=cov, lossType = args.lossType)
         elif model_name == "FFTJSDNet":
             cov = 0.005
-            net = FFTNet_JSD.NETS(args.encoderName, args.inputSize, args.learnSize, cov=cov)
+            net = FFTNet_JSD.NETS(args.encoderName, args.inputSize, args.learnSize, cov=cov, lossType = args.lossType)
         elif model_name == "UNet":
             net = UNet.NETS(modelName = model_name, lossType = args.lossType)
         
