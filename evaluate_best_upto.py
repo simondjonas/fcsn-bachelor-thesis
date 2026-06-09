@@ -232,7 +232,7 @@ def evaluate(net, dataloader, vis, config):
         out_dir = os.path.join(vis_path, task, model_name, f"fold{fold}", f"epoch{epoch}")
         os.makedirs(out_dir, exist_ok=True)
 
-        examples.sort(key=lambda t: t[0])
+        examples.sort(key=lambda t: t[6])
         n = len(examples)
         k = min(EX_K, n)
 
@@ -245,15 +245,15 @@ def evaluate(net, dataloader, vis, config):
         def save_set(tag, items):
             for (haus_val, name_str, img_np, mask_np, pred_np, cmap, dice_val) in items:
                 fig, axs = plt.subplots(1, 4, figsize=(16, 4))
-                axs[0].imshow(img_np, cmap=cmap); axs[0].set_title("Image"); axs[0].axis("off")
-                axs[1].imshow(mask_np, cmap="gray"); axs[1].set_title("GT"); axs[1].axis("off")
-                axs[2].imshow(pred_np, cmap="gray"); axs[2].set_title("Pred"); axs[2].axis("off")
+                axs[0].imshow(img_np, cmap=cmap); axs[0].set_title("Image", fontsize=20); axs[0].axis("off")
+                axs[1].imshow(mask_np, cmap="gray"); axs[1].set_title("Ground Truth", fontsize=20); axs[1].axis("off")
+                axs[2].imshow(pred_np, cmap="gray"); axs[2].set_title("Prediction", fontsize=20); axs[2].axis("off")
                 axs[3].imshow(img_np, cmap=cmap)
                 axs[3].imshow(mask_np, alpha=0.35, cmap="Greens")
                 axs[3].imshow(pred_np, alpha=0.35, cmap="Reds")
-                axs[3].set_title("Overlay"); axs[3].axis("off")
+                axs[3].set_title("Overlay", fontsize=20); axs[3].axis("off")
 
-                fig.suptitle(f"{tag} | Dice={dice_val:.4f} | HD={haus_val:.4f}", fontsize=18, fontweight="bold", y=1.02)
+                fig.suptitle(f"Dice={dice_val:.4f} | Hausdorff={haus_val:.4f}", fontsize=24, fontweight="bold", y=1.02)
                 plt.tight_layout(rect=[0, 0, 1, 0.92])
 
                 safe = name_str.replace("/", "_").replace("\\", "_").replace(" ", "_")
