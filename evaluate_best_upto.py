@@ -176,7 +176,7 @@ def evaluate(net, dataloader, vis, config):
         haus_list.append(metrics["haus"])
 
         # ---- Beispiele sammeln (Batchsize=1) ----
-        if EXPORT_EXAMPLES:
+        if EXPORT_EXAMPLES and config["epoch"]==400:
             # name kommt als list/tuple mit einem Element oder direkt als string
             if isinstance(name, (list, tuple)):
                 name_str = str(name[0])
@@ -204,8 +204,9 @@ def evaluate(net, dataloader, vis, config):
             pred_np = pred.detach().cpu().numpy().astype(np.uint8)
             mask_np = mask.detach().cpu().numpy().astype(np.uint8)
             haus_val = float(metrics["haus"])
+            dice_val = float(metrics["dice"])
 
-            examples.append((haus_val, name_str, img_np, mask_np, pred_np, cmap))
+            examples.append((haus_val, name_str, img_np, mask_np, pred_np, cmap, dice_val))
 
     dice = round(dice_sum / len(dataloader), 3)
     haus = round(haus_sum / len(dataloader), 3)
@@ -220,7 +221,7 @@ def evaluate(net, dataloader, vis, config):
     median = round(median, 3)
 
     # ---- Beispiele speichern ----
-    if EXPORT_EXAMPLES and len(examples) > 0:
+    if EXPORT_EXAMPLES and len(examples) > 0 and config["epoch"]==400:
         task = config.get("task", "UNKNOWN_TASK")
         fold = config.get("fold", "0")
         model_name = config.get("model", "UNKNOWN_MODEL")
@@ -242,7 +243,7 @@ def evaluate(net, dataloader, vis, config):
         mid = examples[mid_start: mid_start + k]
 
         def save_set(tag, items):
-            for (haus_val, name_str, img_np, mask_np, pred_np, cmap) in items:
+            for (haus_val, name_str, img_np, mask_np, pred_np, cmap, dice_val) in items:
                 fig, axs = plt.subplots(1, 4, figsize=(16, 4))
                 axs[0].imshow(img_np, cmap=cmap); axs[0].set_title("Image"); axs[0].axis("off")
                 axs[1].imshow(mask_np, cmap="gray"); axs[1].set_title("GT"); axs[1].axis("off")
@@ -250,10 +251,10 @@ def evaluate(net, dataloader, vis, config):
                 axs[3].imshow(img_np, cmap=cmap)
                 axs[3].imshow(mask_np, alpha=0.35, cmap="Greens")
                 axs[3].imshow(pred_np, alpha=0.35, cmap="Reds")
-                axs[3].set_title(f"Overlay | HD={haus_val:.2f}"); axs[3].axis("off")
+                axs[3].set_title("Overlay"); axs[3].axis("off")
 
-                fig.suptitle(f"{tag} | {name_str} | HD={haus_val:.2f} | epoch={epoch}", y=1.02)
-                plt.tight_layout()
+                fig.suptitle(f"{tag} | Dice={dice_val:.4f} | HD={haus_val:.4f}", fontsize=18, fontweight="bold", y=1.02)
+                plt.tight_layout(rect=[0, 0, 1, 0.92])
 
                 safe = name_str.replace("/", "_").replace("\\", "_").replace(" ", "_")
                 fname = f"{tag}_HD{haus_val:.2f}_{safe}.png"
