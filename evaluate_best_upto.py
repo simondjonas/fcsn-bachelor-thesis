@@ -254,7 +254,7 @@ def evaluate(net, dataloader, vis, config):
                 axs[3].set_title("Overlay", fontsize=20); axs[3].axis("off")
 
                 fig.suptitle(f"Dice={dice_val:.4f} | Hausdorff={haus_val:.4f}", fontsize=24, fontweight="bold", y=1.02)
-                plt.tight_layout(rect=[0, 0, 1, 0.92])
+                plt.tight_layout()
 
                 safe = name_str.replace("/", "_").replace("\\", "_").replace(" ", "_")
                 fname = f"{tag}_HD{haus_val:.2f}_{safe}.png"
