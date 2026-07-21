@@ -119,22 +119,9 @@ def evaluate(net, dataloader, vis, config):
     EX_K = 5                 # low/mid/high jeweils 5 Bilder
     examples = []            # sammelt (haus, name, img_np, mask_np, pred_np, cmap)
 
-
-    DEBUG_EVAL = True #nur zum Debuggen
-    print("len(dataloader.dataset):") #nur zum Debuggen
-    print(len(dataloader.dataset)) #nur zum Debuggen
-    flag = False #nur zum Debuggen
     device = next(net.parameters()).device
 
     for batch_idx, (x, y, name) in enumerate(tqdm(dataloader)): #for (x, y, name) in tqdm(dataloader):, Rest nur zum Debuggen
-        if batch_idx == 0:  # nur einmal ausgeben
-            print("x.min:", x.min().item())
-            print("x.max:", x.max().item())
-            print("x.mean:", x.mean().item())
-            print("x.std:", x.std().item())
-            for c in range(x.shape[1]):
-                print(f"channel {c}: min={x[:,c].min().item():.3f}, max={x[:,c].max().item():.3f}")
-
 
         _, logit = validStep(
             x.to(device, dtype=torch.float32),
@@ -153,22 +140,6 @@ def evaluate(net, dataloader, vis, config):
             # (für Nicht-FFT – hier eigentlich nicht nötig)
             pred = logit.argmax(0).type(torch.long)
             mask = target.type(torch.long)
-
-        if(flag): #nur zum Debuggen
-            print("pred.sum():") #nur zum Debuggen
-            print(pred.sum()) #nur zum Debuggen
-            flag = False #nur zum Debuggen
-            print(
-                f"[DEBUG] pred.sum(): {pred.sum().item()}, "
-                f"unique pred values: {torch.unique(pred)}"
-            ) #nur zum Debuggen
-
-        if DEBUG_EVAL and batch_idx in (0, 10): #ab hier nur zum Debuggen
-            print(
-                f"[DBG] batch={batch_idx} "
-                f"pred.sum={int(pred.sum())} "
-                f"mask.sum={int(mask.sum())}"
-            ) 
         
         metrics = getMetric(pred, mask)
         dice_sum += metrics["dice"]
@@ -432,7 +403,6 @@ def main():
         if model_name == "FFTDSNTNet":
             temp_loader = build_valid_loader(args.dataPath, args.task, args.inputSize, args.fold, args.codeSize, args.cpuN)
             net.initialize_Scale(temp_loader)
-            print("Device von DSNT_Scale:", net.DSNT_Scale.device)#debug
 
         if "FFT" in model_name : 
             ckpt_dir = f"{args.ckptPath}/{args.task}/{model_name}/{args.encoderName}_{args.learnSize}/{args.fold}"
@@ -451,55 +421,9 @@ def main():
             print("Loading:", ckpt_path) #nur zum Debuggen
             state = torch.load(ckpt_path, map_location=device)
 
-            print("first key:", next(iter(state.keys()))) #nur zum Debuggen
-            total = 0.0 #nur zum Debuggen
-            for v in state.values(): #nur zum Debuggen
-                total += float(v.float().sum()) #nur zum Debuggen
-            print(ep, "sum(state_dict) =", total) #nur zum Debuggen
-
-            DEBUG = True #ab hier alles zum Debuggen
-
-            if DEBUG:
-                # 1) Key-Check (DataParallel etc.)
-                first_k = next(iter(state.keys()))
-                print(f"[DBG] ep={ep} first_key={first_k}")
-
-                # 2) non-finite Keys finden (nur Anzahl + erste 3 Keys)
-                bad_keys = [k for k, v in state.items() if not torch.isfinite(v).all()]
-                print(f"[DBG] ep={ep} nonfinite_keys={len(bad_keys)} sample={bad_keys[:3]}")
-
-                # 3) robuste Signatur (inf/nan werden neutralisiert)
-                sig_state = 0.0
-                for v in state.values():
-                    vv = torch.nan_to_num(v.float(), nan=0.0, posinf=0.0, neginf=0.0)
-                    sig_state += float(vv.abs().sum())
-                print(f"[DBG] ep={ep} sig_state_abs={sig_state:.6e}") #bis hier alles zum Debuggen
-
-
             net.load_state_dict(state)
 
-            if DEBUG: #ab hier alles zum Debuggen
-                sd = net.state_dict()
-                sig_net = 0.0
-                for v in sd.values():
-                    vv = torch.nan_to_num(v.float(), nan=0.0, posinf=0.0, neginf=0.0)
-                    sig_net += float(vv.abs().sum())
-                print(f"[DBG] ep={ep} sig_net_abs={sig_net:.6e}") #bis hier alles zum Debuggen
-
-
-                sd = net.state_dict() #nur zum Debuggen
-                total2 = 0.0 #nur zum Debuggen
-                for v in sd.values(): #nur zum Debuggen
-                    total2 += float(v.float().sum()) #nur zum Debuggen
-                print(ep, "sum(net.state_dict) =", total2) #nur zum Debuggen
-
             net.eval()
-
-            if DEBUG:
-                sd = net.state_dict() #nur zum Debuggen
-                k = next(iter(sd)) #nur zum Debuggen
-                print(ep, k, sd[k].view(-1)[0].item()) #nur zum Debuggen
-
 
             dice, haus, median = evaluate(net, valid_loader, vis, {"model": model_name, "task": task, "fold": fold, "epoch": ep, "saveExamples": saveExamples, "vis_path": vis_path})
             print(f"{model_name} | best_upto_{ep}: DICE={dice}  HAUS={haus} HAUS_MEDIAN={median}")

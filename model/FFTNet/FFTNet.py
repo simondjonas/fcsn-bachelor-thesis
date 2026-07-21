@@ -22,6 +22,20 @@ except:
 class NETS(nn.Module):
    
     def __init__(self, encoder_name, input_size, learnSize, coord = True, pretrained = False, lossType = "dice"):
+        """
+        Initializes FFTNet.
+
+        Args:
+            encoder_name (str): Name of the backbone encoder used for feature extraction.
+            input_size (int): Input image size.
+            learnSize (int): Number of Fourier coefficients to be learned.
+            coord (bool): If True, two coordinate channels are added to the input image.
+            pretrained (bool): If True, pretrained encoder weights are used when available.
+            lossType (str): Name of the loss type used in getLoss. "dice" uses a standard L1 loss + L2 loss.
+                            "shift_invariant" uses the same loss, but in a shift-invariant manner. This 
+                            means that in contrast to "dice" the choice of the starting point of the boundary 
+                            curve does not affect the loss.
+        """
        
         super(NETS, self).__init__()
        
@@ -65,7 +79,21 @@ class NETS(nn.Module):
                                  )
         
     def get_shape(self):
-        
+        """
+        Computes the shape of the encoder output feature map.
+
+        A dummy input tensor with the same spatial size as the real input is passed
+        through the encoder in order to determine the output dimensions. This is used
+        during initialization to configure subsequent layers.
+
+        Returns:
+            list or torch.Size:
+                The encoder output shape without the batch dimension, typically
+                (channels, height, width).
+
+                For Vision Transformer backbones, the output is treated as a latent
+                feature representation of shape (hidden_dim, 1, 1).
+        """
         with torch.no_grad():
 
             if self.coord:

@@ -217,7 +217,6 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
         # Therefore, BatchNorm freezing must NOT be applied to FFTDSNTNet.
         if(config.model == "FFNet"):
             freeze_encoder_batchnorm(net)  #to prevent blocks.1.running_var to become infinity
-        step = 0 #only for debugging
         for (x, y, _) in tqdm(trainDataLoader):
             x = x.to(device, dtype=torch.float32)
             y = y.to(device, dtype=torch.float32)
@@ -228,16 +227,6 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
                                     optimizer)
             
             lossTrain += loss.item()
-            if step % 200 == 0: #only for debugging
-                bad_buf = count_nonfinite_buffers(net)
-                bad_par = count_nonfinite_params(net)
-                if bad_buf or bad_par:
-                    print("[NONFINITE] step", step,
-                          "buffers:", bad_buf[:10],
-                          "params:", bad_par[:10])
-                    break
-            step = step + 1 #only for debugging
-
             
         
         ######################################################
@@ -318,22 +307,6 @@ def train(trainDataLoader, validDataLoader, net, optimizer, config) :
                 print(f"WARNING: {best_ckpt} does not exist yet, cannot save best_upto_{e+1}")
             #ckpt_name = f"epoch_{e+1}.pth"
             #torch.save(net.state_dict(), os.path.join(path, ckpt_name))
-#only for debugging (@author Simon Jonas)
-def count_nonfinite_params(net):
-    bad = []
-    with torch.no_grad():
-        for n, p in net.named_parameters():
-            if not torch.isfinite(p).all():
-                bad.append(n)
-    return bad
-#only for debugging (@author Simon Jonas)
-def count_nonfinite_buffers(net):
-    bad = []
-    with torch.no_grad():
-        for n, b in net.named_buffers():
-            if not torch.isfinite(b).all():
-                bad.append(n)
-    return bad
 
 def reset_encoder_batchnorm(net):
     """

@@ -1,3 +1,58 @@
+# FCSN – Bachelor Thesis Implementation
+
+This repository contains the implementation accompanying the bachelor's thesis
+
+> **"Learning the Fourier Coefficients of Objects for Global Context Aware Segmentation of Medical Images"**
+
+by Simon Dorian Jonas, submitted to the University of Münster in 2026.
+
+The code is based on the official implementation of
+
+> **FCSN: Global Context Aware Segmentation by Learning the Fourier Coefficients of Objects in Medical Images**
+
+by Young Seok Jeon, Hongfei Yang, and Mengling Feng.
+
+Compared to the original implementation, this repository includes
+
+- implementation of the proposed shift-invariant Fourier loss,
+- implementation of the FFTJSDNet architecture,
+- evaluation script "evaluate_best_upto.py",
+- various bug fixes and code improvements.
+
+The original implementation is available at:
+<https://github.com/nus-mornin-lab/FCSN>
+
+Please note: At the time this thesis was finalized (July 2026), the public version of the original repository was not directly executable, as several required files (e.g. `dataloader.py`) were missing and others (e.g. `utils.py`) were incomplete.
+The authors kindly provided the missing components upon request. This repository already contains these additions and can therefore be used without further modifications.
+
+## Special instructions for the Bachelor Thesis Implementation
+
+### Using FFTJSDNet
+
+To train FFTJSDNet, simply replace `FFTDSNTNet` with `FFTJSDNet`, for example:
+./train.sh ISIC FFTJSDNet ignore ResNet 21 0
+
+### Using the shift-invariant loss
+
+The provided `train.sh` script does not support selecting the loss function.
+To train FFTNet, FFTDSNTNet, or FFTJSDNet with the proposed shift-invariant
+loss, run `train.py` directly and specify the desired loss via the
+`--lossType` argument.
+
+```bash
+python train.py ... --lossType shift_invariant
+```
+
+The default Fourier reconstruction loss can be selected with
+
+```bash
+python train.py ... --lossType dice
+```
+
+The `lovasz` loss is not supported for FFTNet, FFTDSNTNet, or FFTJSDNet.
+
+All remaining commands work as described below. In the following, you can read the Readme of the original implementation.
+
 # [FCSN: Global Context Aware Segmentation by Learning the Fourier Coefficients of Objects in Medical Images](https://arxiv.org/abs/2207.14477)
 
 ### Authors
@@ -95,3 +150,11 @@ We evaluate our model bloadly on 4 aspects: 1) performance without noise, 2) per
 * 2) performance with noise : VisualizeNoise.ipynb
 * 3) model complexity : VisualizeComplexity.ipynb
 * 4) receptive field size : VisualizeReceptive.ipynb
+
+### License and Copyright
+
+This project is licensed under the Creative Commons Attribution–NonCommercial–ShareAlike 4.0 International (CC BY-NC-SA 4.0) license.
+
+You may use, share, and adapt this work for non-commercial research and educational purposes only, provided that you:
+
+Give appropriate credit to the original authors. Indicate if changes were made. Distribute any derivative works under the same license (CC BY-NC-SA 4.0). Commercial use, including model deployment, integration into for-profit products or services, or sale of derivatives, is strictly prohibited.
